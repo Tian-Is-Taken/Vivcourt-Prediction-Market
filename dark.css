@@ -1,0 +1,80 @@
+/* Dark mode, loaded after the other stylesheets. html.dark is set from the
+   header's moon/sun button (saved in localStorage qt_dark) or, with no choice
+   saved, from the device's setting; see index.html. html.plain marks the plain
+   theme (?theme=default); without it the PM theme is loaded too. */
+
+/* light-mode values of the colours the charts and cards use */
+:root { --card: #fff; --grid: #eef0f3; --grid-zero: #c4c9d0; }
+
+html.dark {
+  color-scheme: dark;
+  --bg: #0e1014; --bg2: #171a20; --card: #161920; --card-h: #1c2028;
+  --line: #2a2f38; --line-soft: #ffffff0d; --line-solid: #2a2f38;
+  --text: #e9ebef; --text-solid: #e9ebef; --muted: #9aa2ad; --c3: #7f8792; --c4: #4d545e;
+  --grouped-l: #ffffff0f; --grouped-l-h: #ffffff1a;
+  --blue: #5b82ff; --blue-h: #7896ff; --blue-subtle: #141b30;
+  --green: #2bd47c; --green-fill: #12893f; --green-bg: #10291b;
+  --red: #ff5c61; --red-fill: #c42626; --red-bg: #2d1416;
+  --amber: #f2b13c; --amber-bg: #33260c;
+  --grid: #252a32; --grid-zero: #3a404a;
+  --sh-soft: 0 0 0 1px #ffffff10;
+  --sh-mid: 0 0 0 1px #ffffff1c, 0 6px 18px -6px #000c;
+  --sh-dialog: 0 0 0 1px #ffffff14, 0 12px 40px #000a;
+}
+
+html.dark, html.dark body { background: var(--bg); color: var(--text); }
+
+/* surfaces that are hard-coded white in the light themes */
+html.dark .nav { background: color-mix(in srgb, var(--bg) 92%, transparent); }
+html.dark .btn:not(.btn-dark):not(.btn-green):not(.btn-red):not(.submit), html.dark .tab, html.dark .hbtn, html.dark .pick-list, html.dark .mention-box,
+html.dark label input, html.dark label select, html.dark label textarea,
+html.dark .seg button.on.buy, html.dark .seg button.on.sell, html.dark .seg button.on.quote { background: var(--card); }
+html.dark .panel, html.dark .srow, html.dark .srow:hover, html.dark .dlg, html.dark dialog { background: var(--card); color: var(--text); }
+html.dark .srow:hover { background: var(--card-h); }
+html.dark .search input:focus, html.dark label input:focus, html.dark label select:focus, html.dark label textarea:focus { background: var(--card-h); }
+html.dark .tab.on { background: var(--card-h); }
+html.dark .logo { color: var(--text); }
+html.dark .sib:hover span, html.dark .qlink:hover, html.dark #btn-login:hover { color: #fff; }
+html.dark .dlg::backdrop { background: #000a; }
+
+/* lines and tints */
+html.dark .srow, html.dark .words-h, html.dark .sib, html.dark td, html.dark .mine-row { border-color: var(--line); }
+html.dark .mini svg { border-color: var(--line); }
+html.dark .admin-box { border-color: var(--line); }
+html.dark .lb tr.me td { background: var(--blue-subtle); }
+html.dark .chain-preview { background: var(--bg2); }
+html.dark .banner, html.dark .limit-note, html.dark .mention.me { color: var(--amber); }
+html.dark .mock-bar { background: var(--amber-bg); color: #f4d48a; }
+html.dark .offline { background: var(--red-bg); border-color: #6b2a2d; color: #ff9b9e; }
+html.dark .toast { background: #2a2f38; color: var(--text); }
+html.dark .switch span { background: #e9ebef; }
+
+/* the PM theme's raised price chips and greyed buttons */
+html.dark .srow .val { --face: var(--card-h); box-shadow: inset 0 0 0 1px var(--line), 0 var(--edge) 0 0 #07080a; }
+html.dark:not(.plain) .search input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23e9ebef' stroke-opacity='.8' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='5.6'/%3E%3Cpath d='m12.2 12.2 3.6 3.6'/%3E%3C/svg%3E"); }
+html.dark .qbtn:disabled { --face: var(--bg2); }
+html.dark .tbtn:hover, html.dark .qbtn:hover:not(:disabled), html.dark .submit:hover { background: color-mix(in srgb, #fff 8%, var(--face)); }
+
+/* the plain theme's dark buttons are drawn in the text colour, which is light here */
+html.dark.plain .btn-dark, html.dark.plain .tab.on, html.dark.plain .toast { color: var(--bg); }
+html.dark.plain .tab.on { background: var(--text); }
+
+/* phone dock */
+html.dark .dock { background: var(--card); }
+
+/* the header's dark-mode button */
+.theme-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; padding: 0; border: 0; border-radius: 10px;
+  background: transparent; color: var(--muted); cursor: pointer; }
+.theme-btn:hover { background: var(--bg2); color: var(--text); }
+.theme-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.theme-btn .i-moon { fill: currentColor; stroke: none; }
+.theme-btn .i-sun, html.dark .theme-btn .i-moon { display: none; }
+html.dark .theme-btn .i-sun { display: block; }
+
+/* PM theme: keep the button on the right of the top row, next to the account */
+html:not(.plain) .theme-btn { order: 2; align-self: center; margin-left: auto; }
+html:not(.plain) #userbox { margin-left: 0; }
+.hbtn.danger { color: var(--red); }
+
+/* phones: the market page's panels are flat sections there, not cards */
+@media (max-width: 700px) { html.dark .layout .panel { background: transparent; } }

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TVP: Tian's Vivcourt Prediction market</title>
+  <meta name="description" content="Trade on how lectures play out: live order books, Yes/No and number markets.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="TVP">
+  <meta property="og:title" content="TVP: Tian&#39;s Vivcourt Prediction market">
+  <meta property="og:description" content="Trade on how lectures play out: live order books, Yes/No and number markets.">
+  <meta property="og:url" content="https://tian-is-taken.github.io/Vivcourt-Prediction-Market/">
+  <meta property="og:image" content="https://tian-is-taken.github.io/Vivcourt-Prediction-Market/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://tian-is-taken.github.io/Vivcourt-Prediction-Market/og.png">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="og.png">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b0d10'/%3E%3Cpath d='M6 7 12 18' stroke='%23ff4d4f' stroke-width='3.4' stroke-linecap='round'/%3E%3Cpath d='M12 18 18 7' stroke='%2322c55e' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script>/* ?v= changes every minute so a deploy isn't hidden behind GitHub Pages' 10-minute cache.
+       PM theme is the default; ?theme=default switches to the plain look (remembered), ?theme=pm back */
+    var V = '?v=' + Math.floor(Date.now() / 6e4);
+    (function () { var t = new URLSearchParams(location.search).get('theme');
+      if (t) localStorage.setItem('qt_theme', t);
+      document.write('<link rel="stylesheet" href="style.css' + V + '">');
+      if (localStorage.getItem('qt_theme') !== 'default') document.write('<link rel="stylesheet" href="theme-pm.css' + V + '">');
+      else document.documentElement.classList.add('plain');
+      document.write('<link rel="stylesheet" href="mobile.css' + V + '"><link rel="stylesheet" href="dark.css' + V + '"><script src="config.js' + V + '"><\/script>'); })();
+    /* Dark mode: the choice saved by the moon/sun button (qt_dark), else the device's setting. Set before
+       the page paints so it doesn't flash white. */
+    (function () { var d = localStorage.getItem('qt_dark'), sys = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+      if (d === 'dark' || (d !== 'light' && sys)) document.documentElement.classList.add('dark'); })();</script>
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-in">
+      <a class="logo" href="#/" aria-label="TVP home" title="Tian's Vivcourt Prediction market"><span class="logo-word">T<svg class="logo-v" viewBox="0 0 24 26" aria-hidden="true"><path d="M1 1 12 25" stroke="#df0c10" stroke-width="5"/><path d="M12 25 23 1" stroke="#04af52" stroke-width="5"/></svg>P</span></a>
+      <div class="search"><input id="search" type="search" placeholder="Search markets" autocomplete="off"></div>
+      <nav class="links">
+        <a href="#/" data-nav="home">Markets</a>
+        <a href="#/settled" data-nav="settled">Settled</a>
+        <a href="#/trades" data-nav="trades">Trades</a>
+        <a href="#/rfq" data-nav="rfq" hidden>RFQ<span id="rfq-badge"></span></a>
+        <a href="#/desk" data-nav="desk" class="desk-link">Multiview</a>
+        <a href="#/portfolio" data-nav="portfolio">Portfolio</a>
+        <a href="#/leaderboard" data-nav="leaderboard">Leaderboard</a>
+        <a href="#/bots" data-nav="bots" id="nav-bots" hidden>Bots</a>
+        <a href="#/admin" data-nav="admin" id="nav-admin" hidden>Admin</a>
+      </nav>
+      <button class="btn btn-dark btn-sm" id="btn-propose" type="button" hidden>New market</button>
+      <button class="theme-btn" id="btn-theme" type="button" title="Dark mode" aria-label="Switch dark mode"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button>
+      <div id="userbox"></div>
+    </div>
+  </header>
+  <div class="offline" id="offline" hidden>Can't reach the server right now: it may be down. Retrying automatically…</div>
+  <div class="halted" id="halted" hidden>Trading has stopped. Markets are closed.</div>
+  <main id="view"></main>
+
+  <dialog id="dlg-login" class="dlg">
+    <form id="form-login" method="dialog">
+      <h2>Log in</h2>
+      <p class="muted">Log in with your name (e.g. <b>Jane Smith</b>) and a 4–8 digit PIN. First time? Pick a PIN now and remember it. You'll stay logged in on this device.</p>
+      <label>Name<input id="login-name" maxlength="30" autocomplete="username" placeholder="e.g. Jane Smith" required></label>
+      <label id="login-pin-row">PIN<input id="login-pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="current-password" title="4–8 digits"></label>
+      <label id="login-pw-row" hidden>Admin password<input id="login-pw" type="password" autocomplete="current-password"></label>
+      <p class="err" id="login-err"></p>
+      <div class="dlg-btns"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-dark" type="submit">Continue</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-warn" class="dlg">
+    <form method="dialog">
+      <h2>Before you trade</h2>
+      <p><b>Mock money only for today.</b> Nothing is paid out — a $1 tick is $1 of mock money. Position limits are ±15 per contract.</p>
+      <div class="dlg-btns"><button class="btn btn-dark" type="submit">I understand</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-notice" class="dlg">
+    <form id="form-notice" method="dialog">
+      <h2 id="notice-title">Message from the admin</h2>
+      <p id="notice-text" style="white-space:pre-wrap"></p>
+      <p class="muted" id="notice-time"></p>
+      <div class="dlg-btns"><button class="btn" type="submit" id="notice-view" value="view" hidden>View market</button><button class="btn btn-dark" type="submit" id="notice-ok">Understood</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-push" class="dlg">
+    <form id="form-push" method="dialog">
+      <h2>🔔 Turn on notifications?</h2>
+      <p>Get a ping, even when TVP is closed, when:</p>
+      <ul><li>a new market launches</li><li>someone sends you an RFQ</li><li>someone @mentions you</li></ul>
+      <p id="push-ios" hidden><b>On iPhone:</b> tap Share → <b>Add to Home Screen</b>, open TVP from your home screen, then turn them on there.</p>
+      <div class="dlg-btns"><button class="btn" type="submit" value="later">Not now</button><button class="btn btn-dark" type="submit" id="push-yes" value="yes">Turn on</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-propose" class="dlg">
+    <form id="form-propose" method="dialog">
+      <h2 id="propose-title">Propose a market</h2>
+      <label>Question<input id="p-q" maxlength="200" placeholder="Will the lecturer get more than 10 questions?" required></label>
+      <label>Details <span class="muted">(optional: how it resolves)</span><textarea id="p-d" maxlength="1000" rows="3"></textarea></label>
+      <div class="row2">
+        <label>Category<select id="p-series"></select></label>
+        <label>Type<select id="p-kind"><option value="BINARY">Yes / No</option><option value="NUMERIC">Number</option><option value="CALL">Call option</option><option value="PUT">Put option</option><option value="STRADDLE">Straddle</option></select></label>
+      </div>
+      <div id="p-num" hidden>
+        <div class="row2">
+          <label>Tick ($, max 10)<input id="p-tick" type="number" step="0.01" min="0.01" max="10" value="1"></label>
+          <label id="p-strike-row" hidden>Strike<input id="p-strike" type="number" step="any" value="40"></label>
+        </div>
+      </div>
+      <div class="row2">
+        <label>Closes at <span class="muted">(optional)</span><input id="p-close" type="datetime-local"></label>
+        <label>Position limit <span class="muted">(default 15)</span><input id="p-maxpos" type="number" min="1" max="1000" step="1" placeholder="15"></label>
+      </div>
+      <p class="muted dlg-hint">With no close time it trades until you settle it. The limit is the most anyone can be long or short here, counting open orders.</p>
+      <p class="muted" id="p-hint" style="font-size:12px;margin:2px 0 0"></p>
+      <p class="err" id="propose-err"></p>
+      <div class="dlg-btns"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-dark" type="submit">Submit</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-word" class="dlg">
+    <form id="form-word" method="dialog">
+      <h2 id="word-title">Propose a word</h2>
+      <p class="muted">Adds a Yes/No market: pays $1 if the lecturer says it out loud (any capitalisation; plurals and possessives count), 0 otherwise. It opens for trading straight away.</p>
+      <label>Word or phrase<input id="w-word" maxlength="40" placeholder="e.g. Black-Scholes" required></label>
+      <p class="err" id="word-err"></p>
+      <div class="dlg-btns"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-dark" type="submit">Add word</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-edit" class="dlg">
+    <form id="form-edit" method="dialog">
+      <h2>Edit market</h2>
+      <label>Question<input id="e-q" maxlength="200" required></label>
+      <label>Resolution criteria <span class="muted">(how it settles)</span><textarea id="e-d" maxlength="1000" rows="4"></textarea></label>
+      <div class="row2">
+        <label>Category<select id="e-series"></select></label>
+        <label id="e-tick-row">Tick ($, max 10)<input id="e-tick" type="number" step="0.01" min="0.01" max="10"></label>
+      </div>
+      <div class="row2">
+        <label>Closes at <span class="muted">(optional)</span><input id="e-close" type="datetime-local"></label>
+        <label>Position limit <span class="muted">(default 15)</span><input id="e-maxpos" type="number" min="1" max="1000" step="1" placeholder="15"></label>
+      </div>
+      <p class="muted dlg-hint">With no close time it trades until you settle it. The limit is the most anyone can be long or short here, counting open orders.</p>
+      <p class="err" id="edit-err"></p>
+      <div class="dlg-btns"><button type="button" class="btn btn-red dlg-left" id="e-void" data-mact="void">Void market</button><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-dark" type="submit">Save</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-settle" class="dlg">
+    <form id="form-settle" method="dialog">
+      <h2>Settle market</h2>
+      <p class="muted" id="settle-q"></p>
+      <label id="settle-value-row">Result<input id="settle-value" inputmode="decimal" placeholder="e.g. 63.5" autocomplete="off"></label>
+      <label>Note <span class="muted">(optional: why, shown with the result)</span><textarea id="settle-why" maxlength="500" rows="2" placeholder="e.g. The lecture ended at 4:07pm"></textarea></label>
+      <p class="muted" id="settle-note"></p>
+      <p class="err" id="settle-err"></p>
+      <div class="dlg-btns" id="settle-btns"></div>
+    </form>
+  </dialog>
+
+  <div id="toasts"></div>
+  <script>document.write('<script src="app.js' + V + '"><\/script>');</script>
+</body>
+</html>
