@@ -251,6 +251,47 @@ function chart(m) {
 
 const phone = () => matchMedia('(max-width: 700px)').matches;
 
+// The market page's chart, Polymarket style: the price over time as one line
+// (trades; the mid-quote before any trade), shaded below, for a chosen range.
+const RANGES = [['1h', 'Hour', 3600e3], ['6h', '6H', 6 * 3600e3], ['1d', 'Day', 864e5], ['1w', 'Week', 7 * 864e5], ['all', 'All', 0]];
+function series(m) {
+  const d = S.details[m.id] || {}, tr = d.chart || [], qs = d.quotes || [];
+  if (tr.length) return tr.map(p => [p[0], p[1]]);
+  return qs.filter(q => q.b != null && q.a != null).map(q => [q.t, (q.b + q.a) / 2]);
+}
+function lineChart(m) {
+  const W = phone() ? 400 : 760, H = phone() ? 220 : 260, P = { l: 4, r: 44, t: 12, b: 24 };
+  const span = (RANGES.find(r => r[0] === S.range) || RANGES[4])[2], live = m.status === 'OPEN' || m.status === 'AUCTION';
+  let pts = series(m);
+  const tEnd = live || !pts.length ? now() : Math.max(pts[pts.length - 1][0], now() - 1);
+  if (span && pts.length) { // keep the range, starting from the value it had when the range begins
+    const t0 = tEnd - span, before = pts.filter(p => p[0] < t0).pop();
+    pts = pts.filter(p => p[0] >= t0);
+    if (before) pts.unshift([t0, before[1]]);
+  }
+  if (!pts.length) return { svg: `<svg class="chart" viewBox="0 0 ${W} ${H}"><text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--c3)" font-size="13">No trades ${span ? 'in this range' : 'yet'}</text></svg>`, change: null };
+  const ok = inliers(pts.map(p => p[1]), m), vals = pts.map(p => p[1]).filter(ok);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (isBin(m)) { lo = Math.max(0, lo - 8); hi = Math.min(100, hi + 8); }
+  else { const pad = hi === lo ? m.tick * 4 : (hi - lo) * 0.15; lo -= pad; hi += pad; }
+  if (hi === lo) hi = lo + m.tick;
+  const t0 = Math.min(pts[0][0], tEnd - 1000), t1 = tEnd;
+  const x = t => (P.l + (t - t0) / (t1 - t0) * (W - P.l - P.r)), y = v => (P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b));
+  let path = '';
+  pts.filter(p => ok(p[1])).forEach((p, i) => { path += i ? `H${x(p[0]).toFixed(1)}V${y(p[1]).toFixed(1)}` : `M${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`; });
+  path += `H${x(t1).toFixed(1)}`;
+  const area = `${path}V${H - P.b}H${x(pts[0][0]).toFixed(1)}Z`;
+  const lab = v => isBin(m) ? Math.round(v) + '%' : num(v / 100);
+  const grid = [0, .25, .5, .75, 1].map(f => { const v = lo + f * (hi - lo), yy = y(v).toFixed(1);
+    return `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="var(--grid)" stroke-dasharray="2 4"/><text x="${W - P.r + 8}" y="${+yy + 4}" font-size="11" fill="var(--c3)">${lab(v)}</text>`; }).join('');
+  const day = t1 - t0 > 864e5, tl = t => new Date(t).toLocaleString([], day ? { day: 'numeric', month: 'short' } : { hour: 'numeric', minute: '2-digit' });
+  const xs = [0, .5, 1].map((f, i) => `<text x="${(P.l + f * (W - P.l - P.r)).toFixed(1)}" y="${H - 6}" font-size="11" fill="var(--c3)" text-anchor="${['start', 'middle', 'end'][i]}">${f === 1 && live ? 'now' : tl(t0 + f * (t1 - t0))}</text>`).join('');
+  const lastPt = pts[pts.length - 1], first = pts[0][1];
+  return { change: lastPt[1] - first, svg: `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="lc-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--blue)" stop-opacity=".18"/><stop offset="1" stop-color="var(--blue)" stop-opacity="0"/></linearGradient></defs>
+    ${grid}<path d="${area}" fill="url(#lc-fill)"/><path d="${path}" fill="none" stroke="var(--blue)" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="${x(t1).toFixed(1)}" cy="${y(lastPt[1]).toFixed(1)}" r="4" fill="var(--blue)"/>${xs}</svg>` };
+}
+
 // ---------------------------------------------------------------- routing
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -324,16 +365,29 @@ function valText(m) {
 }
 // The live counter a market settles from (its own, or its base count market's).
 const counterOf = m => { const c = m.counted ? m : S.byId[m.of]; return c?.counted && !['SETTLED', 'REJECTED'].includes(c.status) ? c : null; };
+// A half-ring showing a Yes/No market's chance, as on Polymarket's cards.
+function gauge(pct) {
+  const r = 22, c = Math.PI * r, f = pct == null ? 0 : Math.max(0, Math.min(100, pct)) / 100;
+  const col = pct == null ? 'var(--c4)' : pct >= 50 ? 'var(--green)' : 'var(--red)';
+  return `<div class="gauge"><svg viewBox="0 0 56 32" aria-hidden="true"><path d="M6 28a22 22 0 0 1 44 0" fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/>
+    <path d="M6 28a22 22 0 0 1 44 0" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}"/></svg>
+    <b>${pct == null ? '—' : Math.round(pct) + '%'}</b><span>chance</span></div>`;
+}
+// A market card on the Markets page: badge, question, chance (or value), Yes/No
+// (or Buy/Sell) buttons, volume. The whole card links to the market.
 function srow(m) {
-  const cnt = counterOf(m);
-  const sub = [cnt ? `<span class="live-count">● ${cnt.count} so far</span>` : '', kindShort(m), `${kfmt(m.volume)} traded`, closesText(m), m.proposer ? 'by ' + esc(m.proposer) : ''].filter(Boolean).join(' · ')
-    + (m.status === 'SETTLED' && m.settleNote ? `<div class="snote" title="${esc(m.settleNote)}">${esc(m.settleNote)}</div>` : '');
-  const btns = m.status === 'OPEN'
-    ? `<button class="tbtn buy" data-trade="${m.id}" data-side="BUY">Buy ${m.ask != null ? fp(m, m.ask) : ''}</button><button class="tbtn sell" data-trade="${m.id}" data-side="SELL">Sell ${m.bid != null ? fp(m, m.bid) : ''}</button>`
-    : pill(m);
+  const cnt = counterOf(m), bin = isBin(m), h = headline(m);
+  const top = m.status === 'SETTLED' ? `<div class="mc-res ${bin ? (m.settle ? 'yes' : 'no') : ''}">${bin ? (m.settle ? 'Yes' : 'No') : fp(m, m.settle)}<span>${bin ? 'resolved' : 'settled'}</span></div>`
+    : bin ? gauge(h) : `<div class="mc-val"><b>${h == null ? '—' : fp(m, h)}</b><span>${m.status === 'AUCTION' ? 'indicative' : m.bid != null && m.ask != null ? 'mid' : 'last'}</span></div>`;
+  const btn = (cls, side, out, label, p) => `<button class="mcb ${cls}" data-trade="${m.id}" data-side="${side}"${out ? ` data-out="${out}"` : ''}>${label}${p != null ? ` <b>${p}</b>` : ''}</button>`;
+  const btns = m.status !== 'OPEN' ? `<div class="mc-state">${pill(m)}</div>`
+    : bin ? btn('yes', 'BUY', 'YES', 'Yes', outQuote(m, 'YES') != null ? outQuote(m, 'YES') + '¢' : null) + btn('no', 'BUY', 'NO', 'No', outQuote(m, 'NO') != null ? outQuote(m, 'NO') + '¢' : null)
+    : btn('yes', 'BUY', '', 'Buy', m.ask != null ? fp(m, m.ask) : null) + btn('no', 'SELL', '', 'Sell', m.bid != null ? fp(m, m.bid) : null);
+  const foot = [cnt ? `<span class="live-count">● ${cnt.count} so far</span>` : '', `${kfmt(m.volume)} traded`, closesText(m), bin ? '' : kindShort(m)].filter(Boolean).join(' · ');
   const host = hosting() ? hostStrip(m) : '';
-  return `<a class="srow${host ? ' host' : ''}" href="#/m/${m.id}"><div><div class="q">${m.word ? `“${esc(m.word)}”` : esc(m.question)}</div><div class="sub">${sub}</div></div>
-    <div class="val">${bigValue(m)}</div>${mini(m)}<div class="srow-btns">${btns}</div>${host}</a>`;
+  return `<a class="mcard${host ? ' host' : ''}" href="#/m/${m.id}"><div class="mc-top">${icon(m)}<div class="mc-q">${m.word ? `“${esc(m.word)}”` : esc(m.question)}</div>${top}</div>
+    ${m.status === 'SETTLED' && m.settleNote ? `<div class="snote" title="${esc(m.settleNote)}">${esc(m.settleNote)}</div>` : ''}
+    ${m.status === 'SETTLED' ? '' : `<div class="mc-btns">${btns}</div>`}<div class="mc-foot">${foot}</div>${host}</a>`;
 }
 function seriesBlock(s, ms) {
   const st = ms.reduce((a, m) => ORDER[m.status] < ORDER[a] ? m.status : a, 'REJECTED');
@@ -341,7 +395,7 @@ function seriesBlock(s, ms) {
   const newestFirst = /exotic/i.test(s.name); // Exotics: most recently proposed on top
   return `<section class="series"><div class="series-h"><div><h2>${esc(s.name)}</h2><div class="when">${seriesWhen(s) || `${ms.length} market${ms.length === 1 ? '' : 's'}`}</div>${hosting() && !onSettledPage() ? hostSeriesTools(s, ms) : ''}</div>
     ${ms.length ? `<div class="meta"><span>${kfmt(vol)} traded</span><span class="pill ${st}">${STATUS[st]}</span></div>` : ''}</div>
-    ${ms.filter(m => !m.word).sort((a, b) => ORDER[a.status] - ORDER[b.status] || (newestFirst ? b.id - a.id : a.id - b.id)).map(srow).join('')}
+    <div class="mgrid">${ms.filter(m => !m.word).sort((a, b) => ORDER[a.status] - ORDER[b.status] || (newestFirst ? b.id - a.id : a.id - b.id)).map(srow).join('')}</div>
 </section>`;
 }
 
@@ -417,23 +471,23 @@ function renderMarket(id) {
   }
   const ser = seriesName(m.seriesId);
   setHTML($('#mk-head'), `<div class="crumbs"><a href="#/" data-cat="all">Markets</a> › <a href="#/" data-cat="${m.seriesId || 'other'}">${esc(ser || 'Other')}</a>${startLabel(m, true)}</div>
-    <div class="mk-head"><div><h1>${esc(m.question)}</h1>
+    <div class="mk-head">${icon(m)}<div><h1>${esc(m.question)}</h1>
     <div class="mk-sub">${pill(m)}<span>${kindDesc(m)}</span>${closesText(m) ? `<span class="closes">· ${closesText(m)}</span>` : ''}${m.proposer ? `<span>· Proposed by <b>${esc(m.proposer)}</b></span>` : ''}</div>
     ${m.description ? `<div class="mk-desc">${esc(m.description)}</div>` : ''}
     ${m.status === 'SETTLED' && m.settleNote ? `<div class="settle-why"><b>Settled ${settledText(m).replace(/<small>.*<\/small>/, '')}:</b> ${esc(m.settleNote)}</div>` : ''}</div></div>`);
   const d = S.details[id] || { bids: [], asks: [], trades: [], chart: [] };
-  setHTML($('#mk-stats'), `<div class="stats">
-    <div class="stat"><div class="k">${m.status === 'SETTLED' ? 'Result' : m.status === 'AUCTION' ? 'Indicative' : m.kind === 'BINARY' ? 'Chance' : 'Price'}</div><div class="v">${m.status === 'SETTLED' ? (m.kind === 'BINARY' ? (m.settle ? 'YES' : 'NO') : fp(m, m.settle)) : (() => { const h = headline(m); return h == null ? '—' : m.kind === 'BINARY' ? h + '%' : fp(m, h); })()}</div></div>
-    <div class="stat"><div class="k">Best bid</div><div class="v pos">${m.status === 'AUCTION' ? '—' : fp(m, m.bid)}</div></div>
-    <div class="stat"><div class="k">Best ask</div><div class="v neg">${m.status === 'AUCTION' ? '—' : fp(m, m.ask)}</div></div>
-    <div class="stat"><div class="k">Last</div><div class="v">${fp(m, m.last)}</div></div>
-    <div class="stat"><div class="k">Volume</div><div class="v">${m.volume}</div></div></div>`);
-  setHTML($('#mk-chart'), chart(m));
+  const lc = lineChart(m), h = m.status === 'SETTLED' ? m.settle : headline(m), ch = lc.change;
+  const chg = ch == null || Math.abs(ch) < 0.5 ? '' : `<span class="chg ${ch > 0 ? 'pos' : 'neg'}">${ch > 0 ? '▲' : '▼'} ${isBin(m) ? Math.round(Math.abs(ch)) + '%' : num(Math.abs(ch) / 100)}</span>`;
+  setHTML($('#mk-stats'), `<div class="bigline">${m.status === 'SETTLED' ? `<b class="${isBin(m) ? (m.settle ? 'pos' : 'neg') : ''}">${isBin(m) ? (m.settle ? 'Yes' : 'No') : fp(m, m.settle)}</b><span>${isBin(m) ? 'resolved' : 'settled'}</span>`
+      : `<b>${h == null ? '—' : isBin(m) ? h + '%' : fp(m, h)}</b><span>${isBin(m) ? 'chance' : m.status === 'AUCTION' ? 'indicative' : m.bid != null && m.ask != null ? 'mid' : 'last'}</span>${chg}`}</div>
+    <div class="minor">${[isBin(m) ? '' : `Bid <b class="pos">${fp(m, m.bid)}</b>`, isBin(m) ? '' : `Ask <b class="neg">${fp(m, m.ask)}</b>`, `Last <b>${fp(m, m.last)}</b>`, `<b>${m.volume}</b> traded`].filter(Boolean).join('<i>·</i>')}</div>`);
+  setHTML($('#mk-chart'), lc.svg + `<div class="ranges">${RANGES.map(([k, l]) => `<button class="${(S.range || 'all') === k ? 'on' : ''}" data-range="${k}">${l}</button>`).join('')}</div>`);
+
   setHTML($('#mk-banner'), m.status === 'AUCTION' ? `<div class="banner">🔔 <b>Opening auction.</b> Orders collect without trading, then everything that crosses fills at one price when the market opens${m.auctionEnds ? ` in <b data-ends="${m.auctionEnds}">${left(m.auctionEnds)}</b>` : ''}.
       Indicative open: <b>${m.indPrice != null ? fp(m, m.indPrice) : '—'}</b> · <b>${m.indVol || 0}</b> would match.</div>`
     : m.status === 'PENDING' ? `<div class="banner done">This market hasn't opened yet.</div>`
     : m.status === 'PROPOSED' ? `<div class="banner done">Proposed — waiting for the admin to approve it.</div>` : '');
-  $('#mk-book-h').textContent = m.status === 'AUCTION' ? 'Auction book' : 'Order book';
+  setHTML($('#mk-book-h'), (m.status === 'AUCTION' ? 'Auction book' : 'Order book') + (isBin(m) ? `<span class="bk-tabs"><button class="${S.bookOut !== 'NO' ? 'on' : ''}" data-bookout="YES">Trade Yes</button><button class="${S.bookOut === 'NO' ? 'on' : ''}" data-bookout="NO">Trade No</button></span>` : ''));
   setHTML($('#mk-book'), book(m, d));
   const tm = !phone(); // phones drop the time column so names fit
   setHTML($('#mk-trades'), d.trades.length ? `<table class="trades"><colgroup>${tm ? '<col class="c-t">' : ''}<col class="c-p"><col class="c-q"><col><col></colgroup><tr>${tm ? '<th>Time</th>' : ''}<th class="r">Price</th><th class="r">Qty</th><th>Buyer</th><th>Seller</th></tr>${mergeFills(d.trades).slice(0, 10).map(t =>
@@ -576,17 +630,23 @@ function mergeFills(ts) {
   return out;
 }
 const who = n => n === S.me?.name ? '<b>You</b>' : esc(n);
+// The order book. Yes/No markets can show it as Yes or as No (S.bookOut): the No
+// book is the Yes book turned round, a No price being 100 − the Yes price.
 function book(m, d) {
   if (!d.bids.length && !d.asks.length) return `<div class="book-empty">${m.status === 'OPEN' || m.status === 'AUCTION' ? 'No orders yet — be the first.' : 'Book is empty.'}</div>`;
-  const asks = d.asks.slice(0, 8), bids = d.bids.slice(0, 8);
+  const no = isBin(m) && S.bookOut === 'NO', out = isBin(m) ? (no ? 'NO' : 'YES') : '';
+  // Levels in the shown outcome's prices; e is the Yes book's price, es its side there.
+  const asks = (no ? d.bids.map(l => ({ price: 100 - l.price, qty: l.qty, e: l.price, es: 'BUY' })) : d.asks.map(l => ({ ...l, e: l.price, es: 'SELL' }))).slice(0, 8);
+  const bids = (no ? d.asks.map(l => ({ price: 100 - l.price, qty: l.qty, e: l.price, es: 'SELL' })) : d.bids.map(l => ({ ...l, e: l.price, es: 'BUY' }))).slice(0, 8);
   const maxQ = Math.max(1, ...asks.map(l => l.qty), ...bids.map(l => l.qty));
   const mine = (side, price) => S.me ? S.me.orders.filter(o => o.marketId === m.id && o.side === side && o.price === price).reduce((a, o) => a + o.remaining, 0) : 0;
-  const row = (l, cls, side) => { const q = mine(cls === 'bid' ? 'BUY' : 'SELL', l.price);
-    return `<tr class="${cls}${q ? ' my' : ''}" data-price="${l.price}" data-side="${side}" title="Click to ${side === 'BUY' ? 'buy' : 'sell'} at ${fp(m, l.price)}"><td class="p">${fp(m, l.price)}</td><td class="r">${l.qty}<span class="bar" style="width:${l.qty / maxQ * 100}%"></span></td>
-      <td class="r muted">${money(l.price * l.qty)}</td><td class="r you">${q ? `${q} <button class="x-btn" title="Cancel your orders at ${fp(m, l.price)}" data-cxside="${cls === 'bid' ? 'BUY' : 'SELL'}" data-cxprice="${l.price}">✕</button>` : ''}</td></tr>`; };
+  const row = (l, cls, side) => { const q = mine(l.es, l.e);
+    return `<tr class="${cls}${q ? ' my' : ''}" data-price="${l.price}" data-side="${side}"${out ? ` data-out="${out}"` : ''} title="Click to ${side === 'BUY' ? 'buy' : 'sell'}${out ? (no ? ' No' : ' Yes') : ''} at ${fp(m, l.price)}"><td class="p">${fp(m, l.price)}</td><td class="r">${l.qty}<span class="bar" style="width:${l.qty / maxQ * 100}%"></span></td>
+      <td class="r muted">${money(l.price * l.qty)}</td><td class="r you">${q ? `${q} <button class="x-btn" title="Cancel your orders at ${fp(m, l.price)}" data-cxside="${l.es}" data-cxprice="${l.e}">✕</button>` : ''}</td></tr>`; };
+  const last = m.last == null ? null : no ? 100 - m.last : m.last;
   const spread = m.status === 'AUCTION' ? 'Bids ▼ · Asks ▲ (may cross until the open)'
-    : [m.last != null ? `Last ${fp(m, m.last)}` : '', d.bids.length && d.asks.length ? `Spread ${fp(m, d.asks[0].price - d.bids[0].price)}` : ''].filter(Boolean).join(' · ');
-  return `<table class="book"><tr><th>Price</th><th class="r">Shares</th><th class="r">Total</th><th class="r">You</th></tr>
+    : [last != null ? `Last ${fp(m, last)}` : '', asks.length && bids.length ? `Spread ${fp(m, asks[0].price - bids[0].price)}` : ''].filter(Boolean).join(' · ');
+  return `<table class="book"><tr><th>Price${out ? (no ? ' (No)' : ' (Yes)') : ''}</th><th class="r">Shares</th><th class="r">Total</th><th class="r">You</th></tr>
     ${asks.slice().reverse().map(l => row(l, 'ask', 'BUY')).join('')}
     <tr class="mid"><td colspan="4">${spread || '&nbsp;'}</td></tr>
     ${bids.map(l => row(l, 'bid', 'SELL')).join('')}</table>`;
@@ -615,7 +675,9 @@ function maxQty(m, side) {
 // The ticket is rebuilt only when the market or its status changes, so typing isn't interrupted.
 function renderTicket(m) {
   const el = $('#mk-ticket'), T = S.ticket, gto = gtoOK(m), key = m.id + m.status + (S.me ? 1 : 0) + gto;
-  if (T.mid !== m.id) Object.assign(T, { mid: m.id, price: '', ao: false, exp: 'gtc', type: 'limit' });
+  if (T.mid !== m.id) Object.assign(T, { mid: m.id, price: '', ao: false, exp: 'gtc', type: 'limit', out: 'YES' });
+  if (!T.out) T.out = 'YES';
+  if (T.price === '' && isBin(m) && m.status === 'OPEN') { const p = outQuote(m, T.out, T.side); if (p != null) T.price = priceInput(m, p); } // start at the outcome's price
   if (T.exp === 'gto' && !gto) T.exp = 'gtc';
   if (m.status === 'AUCTION') T.type = 'limit';
   if (el._k === key) return updateTicket(m);
@@ -656,40 +718,46 @@ function updateTicket(m) {
   const T = S.ticket, f = $('#ticket-form');
   if (!f) return;
   const bin = isBin(m), mkt = T.type === 'market' && m.status === 'OPEN', buy = T.side === 'BUY', q = Math.floor(+T.qty) || 0;
+  const out = bin ? T.out : null, eside = outSide(m, out, T.side), oname = out === 'NO' ? 'No' : 'Yes';
   document.querySelectorAll('#mk-ticket [data-tside]').forEach(b => b.classList.toggle('on', b.dataset.tside === T.side));
   if ($('#t-type')) $('#t-type').value = T.type;
-  // Best bid and ask; click one to use it as your limit price.
-  setHTML($('#t-best'), m.status === 'AUCTION' ? '' : `<button type="button" class="bid" data-fill="bid" ${m.bid == null ? 'disabled' : ''}><span>Best bid</span><b>${fp(m, m.bid)}</b></button>
+  // Yes/No: the two outcome buttons, priced to buy (or sell) now; click one to trade it.
+  // Number markets: the best bid and ask; click one to use it as your limit price.
+  const ob = o => { const p = outQuote(m, o, T.side); return `<button type="button" class="ob ${o === 'YES' ? 'yes' : 'no'}${out === o ? ' on' : ''}" data-tout="${o}"><span>${o === 'YES' ? 'Yes' : 'No'}</span><b>${p == null || m.status === 'AUCTION' ? '—' : p + '¢'}</b></button>`; };
+  setHTML($('#t-best'), bin ? `<div class="outcomes">${ob('YES')}${ob('NO')}</div>` : m.status === 'AUCTION' ? '' : `<button type="button" class="bid" data-fill="bid" ${m.bid == null ? 'disabled' : ''}><span>Best bid</span><b>${fp(m, m.bid)}</b></button>
     <button type="button" class="ask" data-fill="ask" ${m.ask == null ? 'disabled' : ''}><span>Best ask</span><b>${fp(m, m.ask)}</b></button>`);
   $('#t-price-row').hidden = mkt;
   $('#t-custom-row').hidden = T.exp !== 'custom';
   $('#t-exp-box').hidden = mkt;
   $('#t-exp-txt').textContent = $('#t-exp').selectedOptions[0]?.textContent || '';
   const sub = $('#t-submit');
-  sub.className = 'btn submit ' + (buy ? 'btn-green' : 'btn-red');
+  sub.className = 'btn submit ' + (bin ? (out === 'NO' ? 'btn-red' : 'btn-green') : buy ? 'btn-green' : 'btn-red');
   const row = (k, v, cls = '') => `<div><span>${k}</span><b class="${cls}">${v}</b></div>`;
   // What n shares at x mean: on Yes/No, a share pays $1 if YES, so a buyer risks x to make 100 − x and a seller the reverse.
+  // On Yes/No, x is the outcome's price: a share of it pays $1 if it happens.
   const lines = (x, n) => !bin ? row(buy ? 'Cost' : "You'll receive", money(x * n)) + row('P&amp;L per point', `$${n.toLocaleString()}`)
-    : buy ? row('Cost', money(x * n)) + row('Profit if YES', money((100 - x) * n), 'pos')
-    : row('Profit if NO', money(x * n), 'pos') + row('Loss if YES', money((100 - x) * n), 'neg');
+    : buy ? row('Cost', money(x * n)) + row(`To win if ${oname.toUpperCase()}`, money(100 * n), 'pos') + row('Profit', money((100 - x) * n), 'pos')
+    : row("You'll receive", money(x * n)) + row(`Pays out if ${oname.toUpperCase()}`, money(100 * n), 'neg');
   let sum = '';
   if (mkt) {
-    const sw = q ? sweep(m, T.side, q) : null;
-    if (sw && !sw.filled) sum = `<div class="tk-warn">No ${buy ? 'asks' : 'bids'} to trade with right now: use a limit order to wait for a price.</div>`;
+    const sw = q ? sweep(m, eside, q) : null;
+    if (sw && !sw.filled) sum = `<div class="tk-warn">Nobody is ${buy ? 'selling' : 'buying'} ${bin ? oname : ''} right now: use a limit order to wait for a price.</div>`;
     else if (sw) {
-      sum = row('Avg price', bin ? `${Math.round(sw.avg * 10) / 10}¢` : num(sw.avg / 100)) + lines(sw.avg, sw.filled);
+      const avg = outPx(m, out, sw.avg);
+      sum = row('Avg price', bin ? `${Math.round(avg * 10) / 10}¢` : num(avg / 100)) + lines(avg, sw.filled);
       if (sw.filled < q) sum += row('Fills now', `${sw.filled} of ${q}`);
     }
-    sub.textContent = !S.me ? 'Log in to trade' : `${buy ? 'Buy' : 'Sell'}${q ? ` ${q}` : ''} at market`;
+    sub.textContent = !S.me ? 'Log in to trade' : `${buy ? 'Buy' : 'Sell'}${bin ? ' ' + oname : ''}${q ? ` · ${q}` : ''} at market`;
   } else {
     const price = parsePrice(m, T.price);
     if (price != null && q) {
-      const crosses = m.status === 'OPEN' && (buy ? m.ask != null && price >= m.ask : m.bid != null && price <= m.bid);
-      sum = lines(price, q) + row(m.status === 'AUCTION' ? 'Joins the auction' : crosses ? 'Trades now' : 'Waits in the book', (buy ? 'as a bid' : 'as an ask'));
-      const own = ownCrossing(m, T.side, price).length;
+      const ep = outPx(m, out, price), ebuy = eside === 'BUY';
+      const crosses = m.status === 'OPEN' && (ebuy ? m.ask != null && ep >= m.ask : m.bid != null && ep <= m.bid);
+      sum = lines(price, q) + row(m.status === 'AUCTION' ? 'Joins the auction' : crosses ? 'Trades now' : 'Waits in the book', bin ? (crosses ? '' : 'until matched') : (buy ? 'as a bid' : 'as an ask'));
+      const own = ownCrossing(m, eside, ep).length;
       if (own) sum += `<div class="tk-warn">Cancels ${own === 1 ? 'your order' : `${own} of your orders`} on the other side first (you can't trade with yourself).</div>`;
     }
-    sub.textContent = !S.me ? 'Log in to trade' : `${buy ? 'Buy' : 'Sell'}${q ? ` ${q}` : ''}${price != null ? ` @ ${fp(m, price)}` : ''}${m.status === 'AUCTION' ? ' (auction)' : ''}`;
+    sub.textContent = !S.me ? 'Log in to trade' : `${buy ? 'Buy' : 'Sell'}${bin ? ' ' + oname : ''}${q ? ` · ${q}` : ''}${price != null ? ` @ ${fp(m, price)}` : ''}${m.status === 'AUCTION' ? ' (auction)' : ''}`;
   }
   const exp = !mkt && expiryDate();
   if (exp) sum += row('Expires', clock(exp.getTime() - S.offset));
@@ -715,25 +783,27 @@ async function clearCrossing(m, side, p) {
 }
 // A market order: take what the book shows now, up to qty, and cancel the rest
 // (an immediate-or-cancel limit at the worst price the sweep needs).
-async function marketOrder(m, side, qty) {
+async function marketOrder(m, side, qty, label) {
   const sw = sweep(m, side, qty);
-  if (!sw.filled) return toast(`No ${side === 'BUY' ? 'asks' : 'bids'} to trade with right now.`, true);
+  if (!sw.filled) return toast(`No ${side === 'BUY' ? 'sellers' : 'buyers'} to trade with right now.`, true);
   try { await clearCrossing(m, side, sw.worst); } catch (e) { return toast(e.message, true); }
   const r = await act('order', { marketId: m.id, side, price: sw.worst, qty, tif: 'IOC' });
-  if (r) toast(r.filled ? `${side === 'BUY' ? 'Bought' : 'Sold'} ${r.filled}${r.filled < qty ? ` of ${qty}` : ''}` : 'Nothing filled: the price moved.');
+  if (r) toast(r.filled ? `${label || (side === 'BUY' ? 'Bought' : 'Sold')} ${r.filled}${r.filled < qty ? ` of ${qty}` : ''}` : 'Nothing filled: the price moved.');
 }
 async function submitTicket() {
   const m = S.byId[S.ticket.mid], T = S.ticket;
   if (!S.me) return openLogin();
-  const qty = Math.floor(+T.qty), what = T.side === 'BUY' ? 'Bought' : 'Sold';
+  const out = isBin(m) ? T.out : null, side = outSide(m, out, T.side);
+  const qty = Math.floor(+T.qty), what = (T.side === 'BUY' ? 'Bought' : 'Sold') + (out ? (out === 'NO' ? ' No' : ' Yes') + ' ×' : '');
   if (!qty) return toast('Enter how many shares.', true);
-  if (T.type === 'market' && m.status === 'OPEN') return marketOrder(m, T.side, qty);
-  const price = parsePrice(m, T.price);
-  if (price == null) return toast('Enter a limit price.', true);
-  if (isBin(m) && (price < 1 || price > 99)) return toast('Yes/No prices are 1–99¢.', true);
+  if (T.type === 'market' && m.status === 'OPEN') return marketOrder(m, side, qty, what);
+  const shown = parsePrice(m, T.price);
+  if (shown == null) return toast('Enter a limit price.', true);
+  if (isBin(m) && (shown < 1 || shown > 99)) return toast('Yes/No prices are 1–99¢.', true);
   if (T.exp === 'custom' && !expiryDate()) return toast('Pick an expiry time.', true);
-  try { await clearCrossing(m, T.side, price); } catch (e) { return toast(e.message, true); }
-  const r = await act('order', { marketId: m.id, side: T.side, price, qty, auctionOnly: m.status === 'AUCTION' && T.ao, expires: expiryDate() });
+  const price = outPx(m, out, shown);
+  try { await clearCrossing(m, side, price); } catch (e) { return toast(e.message, true); }
+  const r = await act('order', { marketId: m.id, side, price, qty, auctionOnly: m.status === 'AUCTION' && T.ao, expires: expiryDate() });
   if (r) toast(r.filled ? `${what} ${r.filled}${r.remaining ? `, ${r.remaining} waiting in the book` : ''}` : `Order placed: ${r.remaining} waiting in the book`);
 }
 // Phone only (hidden by CSS on wider screens): a bar pinned to the bottom with
@@ -746,15 +816,36 @@ function renderDock(m) {
   const p = S.me.positions.find(p => p.marketId === m.id), n = S.me.orders.filter(o => o.marketId === m.id).length;
   const pos = p && p.qty ? `${posText(m, p)} · ${signed(pnlOf(p))}` : 'No position';
   setHTML(el, `<div class="dock-info"><span>${pos}</span>${n ? `<span class="muted">${n} order${n === 1 ? '' : 's'}</span>` : ''}</div>
-    <div class="dock-btns">${m.status === 'OPEN' ? `<button class="qbtn sell" data-quick="SELL" ${m.bid == null ? 'disabled' : ''}>Sell 1<b>${fp(m, m.bid)}</b></button>
-    <button class="qbtn buy" data-quick="BUY" ${m.ask == null ? 'disabled' : ''}>Buy 1<b>${fp(m, m.ask)}</b></button>` : ''}<button class="btn dock-more" data-toticket>Order</button></div>`);
+    <div class="dock-btns">${m.status === 'OPEN' ? (isBin(m) ? `<button class="qbtn buy" data-quick="BUY" ${m.ask == null ? 'disabled' : ''}>Yes<b>${m.ask == null ? '—' : m.ask + '¢'}</b></button>
+    <button class="qbtn sell" data-quick="SELL" ${m.bid == null ? 'disabled' : ''}>No<b>${m.bid == null ? '—' : 100 - m.bid + '¢'}</b></button>`
+    : `<button class="qbtn sell" data-quick="SELL" ${m.bid == null ? 'disabled' : ''}>Sell 1<b>${fp(m, m.bid)}</b></button>
+    <button class="qbtn buy" data-quick="BUY" ${m.ask == null ? 'disabled' : ''}>Buy 1<b>${fp(m, m.ask)}</b></button>`) : ''}<button class="btn dock-more" data-toticket>Order</button></div>`);
 }
 // A position in words: long or short, at its average price.
 function posText(m, p) {
   if (!p.qty) return 'Flat';
   const n = `<b>${Math.abs(p.qty)}</b>`, avg = Math.round(p.avg);
+  if (isBin(m)) return p.qty > 0 ? `${n} Yes @ ${avg}¢` : `${n} No @ ${100 - avg}¢`;
   return `${p.qty > 0 ? 'Long' : 'Short'} ${n} @ ${fp(m, avg)}`;
 }
+// Yes/No markets trade as two outcomes on the one Yes book, as on Polymarket and
+// Kalshi: buying No at q is selling Yes at 100 − q, and selling No is buying Yes
+// back. A short Yes position is shown as that many No. outSide/outPx turn the
+// ticket's outcome terms into the order the exchange gets.
+// An order or trade on a Yes/No market, worded as the outcome it backs: buying
+// Yes at p is "Yes @ p", selling Yes at p is "No @ 100 − p" (the same bet).
+const sideTxt = (m, side, past) => m && isBin(m) ? (side === 'BUY' ? 'Yes' : 'No') : past ? (side === 'BUY' ? 'Bought' : 'Sold') : (side === 'BUY' ? 'Buy' : 'Sell');
+const sidePx = (m, side, p) => m && isBin(m) && side === 'SELL' ? 100 - p : p;
+const outSide = (m, out, side) => isBin(m) && out === 'NO' ? (side === 'BUY' ? 'SELL' : 'BUY') : side;
+const outPx = (m, out, p) => isBin(m) && out === 'NO' && p != null ? 100 - p : p;
+// What an outcome costs to buy (or fetches if sold) right now.
+const outQuote = (m, out, side = 'BUY') => {
+  const y = outSide(m, out, side) === 'BUY' ? m.ask : m.bid;
+  return y == null ? null : outPx(m, out, y);
+};
+// A small coloured badge with a market's initials (Polymarket shows a picture there).
+const icon = m => { const w = (m.word ? m.word : m.question).replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(x => x && !/^(will|the|a|an|how|many|what|who|is|be|by|on|in|of|to)$/i.test(x));
+  return `<span class="mic" style="--h:${(m.seriesId * 67 + m.id * 23) % 360}">${esc((w[0]?.[0] || '?') + (w[1]?.[0] || '')).toUpperCase()}</span>`; };
 function renderMine(m) {
   const el = $('#mk-mine');
   if (!S.me) return setHTML(el, `<h3>Your position</h3><div class="muted" style="margin-bottom:10px">Log in to trade.</div><button class="btn btn-dark btn-sm" data-login>Log in</button>`);
@@ -768,7 +859,7 @@ function renderMine(m) {
     ${full && live ? `<div class="limit-note">You're at your limit (±${lim}).</div>` : ''}
     ${p ? `<div class="mine-row"><span>${posText(m, p)}</span><span class="num">${signed(pnlOf(p))}</span></div>` : `<div class="muted" style="font-size:13px">No position.</div>`}
     ${os.length ? `<h3 style="margin-top:14px">Open orders <button class="link-btn" data-cancelall="${m.id}">Cancel all</button></h3>
-      ${os.map(o => `<div class="mine-row"><span><span class="${o.side === 'BUY' ? 'side-b' : 'side-s'}">${o.side === 'BUY' ? 'Bid' : 'Ask'}</span> ${o.remaining}${o.remaining !== o.qty ? `/${o.qty}` : ''} @ ${fp(m, o.price)}
+      ${os.map(o => `<div class="mine-row"><span><span class="${o.side === 'BUY' ? 'side-b' : 'side-s'}">${isBin(m) ? sideTxt(m, o.side) : o.side === 'BUY' ? 'Bid' : 'Ask'}</span> ${o.remaining}${o.remaining !== o.qty ? `/${o.qty}` : ''} @ ${fp(m, sidePx(m, o.side, o.price))}
         ${o.auctionOnly ? '<span class="pill">auction</span>' : ''}${o.expires ? ` <span class="muted">until ${clock(o.expires)}</span>` : ''}</span>
         <button class="link-btn" data-cancel="${o.id}">Cancel</button></div>`).join('')}` : ''}`);
 }
@@ -776,8 +867,8 @@ function renderMine(m) {
 // Everyone's net position in this market and its P&L at the current mark.
 function renderHolders(m, hs) {
   const mk = mark(m);
-  setHTML($('#mk-hold'), `<h3>Top holders</h3>${hs.length ? `<table class="holders"><tr><th>Trader</th><th class="r">Net</th><th class="r">P&amp;L</th></tr>${hs.slice(0, 15).map(h =>
-    `<tr class="${h.name === S.me?.name ? 'my' : ''}"><td class="who">${who(h.name)}</td><td class="r ${h.qty > 0 ? 'pos' : h.qty < 0 ? 'neg' : 'muted'}">${h.qty > 0 ? '+' : ''}${h.qty || 'flat'}</td><td class="r">${signed(h.cash + h.qty * mk)}</td></tr>`).join('')}</table>`
+  setHTML($('#mk-hold'), `<h3>Top holders</h3>${hs.length ? `<table class="holders"><tr><th>Trader</th><th class="r">${isBin(m) ? 'Holding' : 'Net'}</th><th class="r">P&amp;L</th></tr>${hs.slice(0, 15).map(h =>
+    `<tr class="${h.name === S.me?.name ? 'my' : ''}"><td class="who">${who(h.name)}</td><td class="r ${h.qty > 0 ? 'pos' : h.qty < 0 ? 'neg' : 'muted'}">${!h.qty ? 'flat' : isBin(m) ? `${Math.abs(h.qty)} ${h.qty > 0 ? 'Yes' : 'No'}` : (h.qty > 0 ? '+' : '') + h.qty}</td><td class="r">${signed(h.cash + h.qty * mk)}</td></tr>`).join('')}</table>`
     : `<div class="muted" style="font-size:13px">No trades yet.</div>`}`);
 }
 
@@ -1069,7 +1160,7 @@ function rfqPanel() {
   return `<div class="panel"><h3>RFQ P&amp;L by person <span class="muted" style="font-size:13px;font-weight:480">private · ${signed(total)} total · not in your main P&amp;L</span></h3>
     ${ps.map(p => `<details class="rfq-person"><summary><span>${who(p.name)} <span class="muted">· ${p.n} trade${p.n === 1 ? '' : 's'}</span></span><b>${signed(p.pnl)}</b></summary>
       <table class="trades">${p.ts.map(t => `<tr><td class="muted">${clock(t.time)}</td><td>${t.m ? `<a class="qlink" href="#/m/${t.m.id}">${tapeLabel(t.m)}</a>` : '?'}</td>
-        <td class="${t.side === 'BUY' ? 'side-b' : 'side-s'}">${t.side === 'BUY' ? 'Bought' : 'Sold'}</td><td class="r">${t.m ? fp(t.m, t.price) : t.price}</td><td class="r">${t.qty}</td><td class="r">${signed(t.pnl)}</td></tr>`).join('')}</table></details>`).join('')}</div>`;
+        <td class="${t.side === 'BUY' ? 'side-b' : 'side-s'}">${sideTxt(t.m, t.side, true)}</td><td class="r">${t.m ? fp(t.m, sidePx(t.m, t.side, t.price)) : t.price}</td><td class="r">${t.qty}</td><td class="r">${signed(t.pnl)}</td></tr>`).join('')}</table></details>`).join('')}</div>`;
 }
 
 // ---------------------------------------------------------------- portfolio & leaderboard
@@ -1092,15 +1183,22 @@ function renderPortfolio() {
     ${payoffs()}
     <div class="panel"><h3>Open orders ${S.me.orders.length ? `<button class="link-btn" data-cancelall="0">Cancel all</button>` : ''}</h3>${S.me.orders.length ? `<table><tr><th>Market</th><th>Side</th><th class="r">Price</th><th class="r">Left</th><th>Expires</th><th></th></tr>
       ${S.me.orders.map(o => { const m = S.byId[o.marketId]; if (!m) return ''; return `<tr><td><a class="qlink" href="#/m/${m.id}">${esc(m.question)}</a></td>
-        <td class="${o.side === 'BUY' ? 'side-b' : 'side-s'}">${o.side === 'BUY' ? 'Buy' : 'Sell'}${o.auctionOnly ? ' <span class="pill">auction</span>' : ''}</td><td class="r">${fp(m, o.price)}</td>
+        <td class="${o.side === 'BUY' ? 'side-b' : 'side-s'}">${isBin(m) ? 'Buy ' + sideTxt(m, o.side) : sideTxt(m, o.side)}${o.auctionOnly ? ' <span class="pill">auction</span>' : ''}</td><td class="r">${fp(m, sidePx(m, o.side, o.price))}</td>
         <td class="r">${o.remaining}/${o.qty}</td><td class="muted">${o.expires ? clock(o.expires) : 'GTC'}</td><td class="r"><button class="link-btn" data-cancel="${o.id}">Cancel</button></td></tr>`; }).join('')}</table>`
       : `<div class="muted">None.</div>`}</div>
     ${S.me.admin ? '' : tradesPanel(S.me.id)}`);
 }
+// Positions, Polymarket style: on Yes/No markets a long position is Yes shares
+// and a short one No shares, priced in that outcome's terms.
 function positionsTable(ps) {
-  return `<table><tr><th>Market</th><th>Status</th><th class="r">Qty</th><th class="r">Avg</th><th class="r">Mark</th><th class="r">P&amp;L</th></tr>
-      ${ps.map(p => { const m = S.byId[p.marketId]; if (!m) return ''; return `<tr><td><a class="qlink" href="#/m/${m.id}">${tapeLabel(m)}</a></td><td>${pill(m)}</td>
-        <td class="r">${p.qty}</td><td class="r">${p.qty ? fp(m, Math.round(p.avg)) : '—'}</td><td class="r">${fp(m, Math.round(mark(m)))}</td><td class="r">${signed(pnlOf(p))}</td></tr>`; }).join('')}</table>`;
+  const rows = ps.map(p => { const m = S.byId[p.marketId]; if (!m) return '';
+    const bin = isBin(m), no = bin && p.qty < 0, n = bin ? Math.abs(p.qty) : p.qty, mk = mark(m);
+    const avg = !p.qty ? null : no ? 100 - p.avg : p.avg, cur = no ? 100 - mk : mk;
+    const chip = !p.qty ? '<span class="oc flat">Closed</span>' : bin ? `<span class="oc ${no ? 'no' : 'yes'}">${no ? 'No' : 'Yes'} ${n}</span>` : `<span class="oc ${p.qty > 0 ? 'yes' : 'no'}">${p.qty > 0 ? 'Long' : 'Short'} ${Math.abs(p.qty)}</span>`;
+    return `<tr><td><a class="pos-m" href="#/m/${m.id}">${icon(m)}<span><b>${tapeLabel(m)}</b><span class="muted">${STATUS[m.status]}${m.status === 'SETTLED' ? ' · ' + (bin ? (m.settle ? 'Yes' : 'No') : fp(m, m.settle)) : ''}</span></span></a></td>
+      <td>${chip}</td><td class="r">${avg == null ? '—' : fp(m, Math.round(avg))}</td><td class="r">${fp(m, Math.round(cur))}</td>
+      <td class="r">${p.qty ? money(n * cur) : '—'}</td><td class="r"><b>${signed(pnlOf(p))}</b></td></tr>`; }).join('');
+  return `<table class="pos-t"><tr><th>Market</th><th>Holding</th><th class="r">Avg</th><th class="r">Now</th><th class="r">Value</th><th class="r">P&amp;L</th></tr>${rows}</table>`;
 }
 // A trader's fills come from GET /api/trader/:id, refetched whenever their
 // trade count on the leaderboard changes.
@@ -1124,7 +1222,7 @@ function tradesPanel(id) {
   return `<div class="panel"><h3>Trades${ts?.length ? ` <span class="muted" style="font-size:13px;font-weight:480">${ts.length}</span>` : ''}</h3>${!ts ? `<div class="muted">${c.err ? esc(c.err) : 'Loading…'}</div>` : ts.length ? `<table class="trades">
       <tr>${tm ? '<th>Time</th>' : ''}<th>Market</th><th>Side</th><th class="r">Price</th><th class="r">Qty</th><th>With</th></tr>
       ${ts.map(t => { const m = S.byId[t.marketId]; if (!m) return ''; return `<tr>${tm ? `<td class="muted">${clock(t.time)}</td>` : ''}<td><a class="qlink" href="#/m/${m.id}">${tapeLabel(m)}</a></td>
-        <td class="${t.side === 'BUY' ? 'side-b' : 'side-s'}">${t.side === 'BUY' ? 'Bought' : 'Sold'}</td><td class="r">${fp(m, t.price)}</td><td class="r">${t.qty}</td>
+        <td class="${t.side === 'BUY' ? 'side-b' : 'side-s'}">${isBin(m) ? 'Bought ' + sideTxt(m, t.side) : sideTxt(m, t.side, true)}</td><td class="r">${fp(m, sidePx(m, t.side, t.price))}</td><td class="r">${t.qty}</td>
         <td class="who">${who(t.with)}${t.rfq ? ' <span class="pill">RFQ</span>' : t.taker ? '' : ' <span class="muted" title="Their order was resting; the other side crossed">· passive</span>'}</td></tr>`; }).join('')}</table>`
       : `<div class="muted">No trades yet.</div>`}</div>`;
 }
@@ -1285,12 +1383,18 @@ function renderTape() {
         <td class="r ${t.aggressor === 'BUY' ? 'pos' : t.aggressor === 'SELL' ? 'neg' : ''}">${fp(t.m, t.price)}</td><td class="r">${t.qty}</td><td class="who">${who(t.buyer)}</td><td class="who">${who(t.seller)}</td></tr>`).join('')}</table>`
       : `<div class="muted">No trades yet.</div>`}</div>`);
 }
+// A round badge with someone's initials.
+const avatar = name => { const w = String(name).split(/[_\s]+/).filter(Boolean), h = [...String(name)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+  return `<span class="av" style="--h:${h}">${esc(((w[0]?.[0] || '?') + (w[1]?.[0] || '')).toUpperCase())}</span>`; };
 function renderLeaderboard() {
   const rows = S.lb.filter(r => !r.idle); // people who have only signed up are left off
+  const nameOf = r => r.anon ? `<span class="muted" title="Anonymous">${esc(r.name)}</span>` : `<a class="qlink" href="#/u/${r.id}">${esc(r.name)}</a>`;
+  const top = rows.slice(0, 3);
   setHTML($('#view'), `<div class="page-h"><h1>Leaderboard</h1><span class="muted">P&amp;L marked to market, all markets</span></div>
     ${S.me ? '' : `<div class="login-bar">Log in to trade and get on the board.<button class="btn btn-dark btn-sm" data-login>Log in</button></div>`}
-    <div class="panel">${rows.length ? `<table class="lb"><tr><th>#</th><th>Name</th><th class="r">Trades</th><th class="r">Volume</th><th class="r">Realized</th><th class="r">Unrealized</th><th class="r">P&amp;L</th></tr>
-      ${rows.map(r => `<tr class="${r.name === S.me?.name ? 'me' : ''}"><td>${r.rank}</td><td>${r.anon ? `<span class="muted" title="Anonymous">${esc(r.name)}</span>` : `<a class="qlink" href="#/u/${r.id}">${esc(r.name)}</a>`}${r.bot ? ' <span class="muted" title="Trades from code. Traders don\'t see this row.">(bot)</span>' : ''}</td><td class="r">${r.trades}</td><td class="r">${r.volume || 0}</td><td class="r">${signed(r.realized || 0)}</td><td class="r">${signed(r.unrealized || 0)}</td><td class="r"><b>${signed(r.pnl)}</b></td></tr>`).join('')}</table>`
+    ${top.length ? `<div class="podium">${top.map((r, i) => `<div class="pod p${i + 1}${r.name === S.me?.name ? ' me' : ''}"><span class="medal">${['🥇', '🥈', '🥉'][i]}</span>${avatar(r.name)}<div class="pod-n">${nameOf(r)}</div><div class="pod-v">${signed(r.pnl)}</div><div class="muted">${r.trades} trade${r.trades === 1 ? '' : 's'} · ${r.volume || 0} vol</div></div>`).join('')}</div>` : ''}
+    <div class="panel">${rows.length ? `<table class="lb"><tr><th>#</th><th>Trader</th><th class="r">Trades</th><th class="r">Volume</th><th class="r">Realized</th><th class="r">Unrealized</th><th class="r">P&amp;L</th></tr>
+      ${rows.map(r => `<tr class="${r.name === S.me?.name ? 'me' : ''}"><td class="rk">${r.rank}</td><td><span class="lb-n">${avatar(r.name)}${nameOf(r)}${r.bot ? ' <span class="muted" title="Trades from code. Traders don\'t see this row.">(bot)</span>' : ''}</span></td><td class="r">${r.trades}</td><td class="r">${r.volume || 0}</td><td class="r">${signed(r.realized || 0)}</td><td class="r">${signed(r.unrealized || 0)}</td><td class="r"><b>${signed(r.pnl)}</b></td></tr>`).join('')}</table>`
       : `<div class="muted">Nobody has traded yet. Make a trade to get on the board.</div>`}</div>`);
 }
 
@@ -1583,25 +1687,39 @@ document.addEventListener('click', async e => {
   if (ds.dcx) return act('cancelAll', { marketId: +ds.mid, side: ds.dcxside, level: +ds.dcx }, n => `Cancelled ${n}`);
   if (ds.dprice) { const m = S.byId[+ds.mid], inp = $('#dp-' + m.id); inp.value = priceInput(m, +ds.dprice); inp.focus(); return; }
   if (ds.dquick) return marketOrder(S.byId[+ds.mid], ds.dquick, 1); // Multiview's one-tap buy/sell
+  if (ds.range) { S.range = ds.range; return render(); }
+  if (ds.bookout) { S.bookOut = ds.bookout; return render(); }
   if (ds.trade) {
     e.preventDefault();
-    const m = S.byId[+ds.trade];
-    Object.assign(S.ticket, { mid: m.id, side: ds.side, price: '' });
-    const p = ds.side === 'BUY' ? m.ask : m.bid;
-    if (p != null && m.status === 'OPEN') S.ticket.price = m.kind === 'BINARY' ? String(p) : num(p / 100);
+    const m = S.byId[+ds.trade], out = ds.out || 'YES';
+    Object.assign(S.ticket, { mid: m.id, side: ds.side, price: '', out, type: 'limit' });
+    const p = isBin(m) ? outQuote(m, out, ds.side) : ds.side === 'BUY' ? m.ask : m.bid;
+    if (p != null && m.status === 'OPEN') S.ticket.price = priceInput(m, p);
     location.hash = `#/m/${m.id}`;
     return;
   }
   if (ds.price && t.matches('tr')) {
     const m = S.byId[route().id];
     // Clicking a level fills the ticket to trade against it, as a limit order.
-    Object.assign(S.ticket, { price: priceInput(m, +ds.price), side: ds.side, type: 'limit' });
+    Object.assign(S.ticket, { price: priceInput(m, +ds.price), side: ds.side, type: 'limit', out: ds.out || 'YES' });
     if ($('#t-price')) $('#t-price').value = S.ticket.price;
     if (phone()) $('#mk-ticket').scrollIntoView({ behavior: 'smooth', block: 'start' });
     return updateTicket(m);
   }
-  if (ds.quick) return marketOrder(S.byId[S.ticket.mid], ds.quick, 1); // the phone dock's one-tap buy/sell
-  if (ds.tside) { S.ticket.side = ds.tside; return updateTicket(S.byId[S.ticket.mid]); }
+  if (ds.quick) { const m = S.byId[S.ticket.mid]; return marketOrder(m, ds.quick, 1, isBin(m) ? (ds.quick === 'BUY' ? 'Bought Yes ×' : 'Bought No ×') : ''); } // the phone dock's one-tap buy/sell
+  if (ds.tside || ds.tout) { // Buy/Sell tab, or a Yes/No outcome: its current price becomes the limit price
+    const m = S.byId[S.ticket.mid], T = S.ticket;
+    if (ds.tside) T.side = ds.tside;
+    if (ds.tout) {
+      T.out = ds.tout;
+      const p = outQuote(m, T.out, T.side);
+      if (p != null && m.status === 'OPEN') { T.price = priceInput(m, p); $('#t-price').value = T.price; }
+    } else if (isBin(m) && T.price !== '') {
+      const p = outQuote(m, T.out, T.side);
+      if (p != null && m.status === 'OPEN') { T.price = priceInput(m, p); $('#t-price').value = T.price; }
+    }
+    return updateTicket(m);
+  }
   if (ds.fill) { // use the best bid or ask as the limit price
     const m = S.byId[S.ticket.mid], p = m[ds.fill];
     if (p == null) return;
@@ -1611,14 +1729,14 @@ document.addEventListener('click', async e => {
   }
   if (ds.qstep || ds.qset) {
     const m = S.byId[S.ticket.mid], T = S.ticket;
-    const q = ds.qset === 'max' ? maxQty(m, T.side) : ds.qset ? +ds.qset : Math.max(0, (Math.floor(+T.qty) || 0) + +ds.qstep);
+    const q = ds.qset === 'max' ? maxQty(m, outSide(m, T.out, T.side)) : ds.qset ? +ds.qset : Math.max(0, (Math.floor(+T.qty) || 0) + +ds.qstep);
     T.qty = String(q); $('#t-qty').value = T.qty;
     return updateTicket(m);
   }
   if (ds.step) {
     const m = S.byId[S.ticket.mid];
     let p = parsePrice(m, S.ticket.price);
-    if (p == null) p = (S.ticket.side === 'BUY' ? m.ask : m.bid) ?? headline(m) ?? (m.kind === 'BINARY' ? 50 : 0);
+    if (p == null) p = isBin(m) ? outQuote(m, S.ticket.out, S.ticket.side) ?? outPx(m, S.ticket.out, headline(m) ?? 50) : (S.ticket.side === 'BUY' ? m.ask : m.bid) ?? headline(m) ?? 0;
     else p += +ds.step * m.tick;
     if (m.kind === 'BINARY') p = Math.min(99, Math.max(1, p));
     else if (isOpt(m)) p = Math.max(0, p);

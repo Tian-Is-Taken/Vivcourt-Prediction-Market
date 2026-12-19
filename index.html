@@ -28,7 +28,7 @@
       document.write('<link rel="stylesheet" href="style.css' + V + '">');
       if (localStorage.getItem('qt_theme') !== 'default') document.write('<link rel="stylesheet" href="theme-pm.css' + V + '">');
       else document.documentElement.classList.add('plain');
-      document.write('<link rel="stylesheet" href="mobile.css' + V + '"><link rel="stylesheet" href="dark.css' + V + '"><script src="config.js' + V + '"><\/script>'); })();
+      document.write('<link rel="stylesheet" href="mobile.css' + V + '"><link rel="stylesheet" href="ui.css' + V + '"><link rel="stylesheet" href="dark.css' + V + '"><script src="config.js' + V + '"><\/script>'); })();
     /* Dark mode: the choice saved by the moon/sun button (qt_dark), else the device's setting. Set before
        the page paints so it doesn't flash white. */
     (function () { var d = localStorage.getItem('qt_dark'), sys = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;

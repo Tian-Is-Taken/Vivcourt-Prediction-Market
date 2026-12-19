@@ -1,0 +1,116 @@
+/* TVP's Polymarket/Kalshi-style layout: market cards, the market page's big
+   chance and line chart, Yes/No outcome buttons, positions and leaderboard.
+   Loaded after style.css, theme-pm.css and mobile.css; dark.css comes last.
+   The previous design is kept in the ui-classic folder (and the "classic" branch). */
+
+/* The plain theme (?theme=default) lacks some of the PM theme's colours. */
+html.plain { --c3: var(--muted); --c4: #c4c9d0; --green-bg: #e7f6ed; --green-fill: #16a34a; --red-bg: #fdecec; --red-fill: #dc2626;
+  --blue-subtle: #eef3ff; --sh-soft: 0 0 0 1px var(--line); --sh-mid: 0 0 0 1px var(--line), 0 6px 16px rgba(0,0,0,.06); }
+
+/* ---- market badge and avatars */
+.mic { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px;
+  background: hsl(var(--h) 75% 92%); color: hsl(var(--h) 55% 32%); font-weight: 650; font-size: 14px; letter-spacing: .3px; }
+.av { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%;
+  background: hsl(var(--h) 70% 90%); color: hsl(var(--h) 50% 30%); font-weight: 650; font-size: 11px; }
+html.dark .mic { background: hsl(var(--h) 35% 22%); color: hsl(var(--h) 70% 78%); }
+html.dark .av { background: hsl(var(--h) 30% 24%); color: hsl(var(--h) 70% 80%); }
+
+/* ---- Markets page: a grid of cards */
+.series { display: block; }
+.series-h { margin-bottom: 12px; }
+.mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.mcard { display: flex; flex-direction: column; gap: 12px; min-height: 176px; padding: 16px; border-radius: 16px;
+  background: var(--card); box-shadow: var(--sh-soft); color: inherit; text-decoration: none; transition: box-shadow .15s, transform .15s; }
+.mcard:hover { box-shadow: var(--sh-mid); transform: translateY(-1px); }
+.mc-top { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: start; }
+.mc-q { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.1px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.gauge { position: relative; width: 58px; text-align: center; }
+.gauge svg { display: block; width: 58px; height: 34px; }
+.gauge b { position: absolute; left: 0; right: 0; top: 16px; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.gauge span { display: block; margin-top: 1px; font-size: 11px; color: var(--c3); }
+.mc-val, .mc-res { text-align: right; min-width: 58px; }
+.mc-val b, .mc-res { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 24px; }
+.mc-val span, .mc-res span { display: block; font-size: 11px; font-weight: 400; color: var(--c3); line-height: 14px; }
+.mc-res.yes { color: var(--green); } .mc-res.no { color: var(--red); }
+.mc-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+.mcb { height: 40px; border: 0; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .12s, color .12s; }
+.mcb b { font-weight: 600; opacity: .85; margin-left: 2px; }
+.mcb.yes { background: var(--green-bg); color: var(--green); }
+.mcb.no { background: var(--red-bg); color: var(--red); }
+.mcb.yes:hover { background: var(--green-fill); color: #fff; }
+.mcb.no:hover { background: var(--red-fill); color: #fff; }
+.mc-state { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; height: 40px; border-radius: 10px; background: var(--bg2); }
+.mc-foot { font-size: 12px; color: var(--c3); display: flex; gap: 6px; flex-wrap: wrap; }
+.mcard .snote { margin-top: -4px; }
+.mcard .srow-host { display: flex; gap: 6px; flex-wrap: wrap; }
+.mcard .srow-host .hbtn { flex: 1; }
+
+/* ---- market page */
+.mk-head { display: grid; grid-template-columns: 56px 1fr; gap: 16px; align-items: start; justify-content: start; }
+.mk-head .mic { width: 56px; height: 56px; border-radius: 12px; font-size: 18px; }
+.bigline { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.bigline b { font-size: 34px; line-height: 40px; font-weight: 700; letter-spacing: -.6px; color: var(--blue); font-variant-numeric: tabular-nums; }
+.bigline b.pos { color: var(--green); } .bigline b.neg { color: var(--red); }
+.bigline span { font-size: 16px; color: var(--c3); font-weight: 500; }
+.bigline .chg { font-size: 14px; font-weight: 600; }
+.bigline .chg.pos { color: var(--green); } .bigline .chg.neg { color: var(--red); }
+.minor { font-size: 13px; color: var(--c3); margin: 2px 0 10px; }
+.minor b { color: var(--text); font-weight: 600; } .minor b.pos { color: var(--green); } .minor b.neg { color: var(--red); }
+.minor i { font-style: normal; margin: 0 8px; }
+#mk-chart .chart { width: 100%; height: auto; display: block; }
+.ranges { display: flex; justify-content: flex-end; gap: 2px; margin-top: 4px; }
+.ranges button { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--c3); padding: 4px 10px; border-radius: 8px; cursor: pointer; }
+.ranges button:hover { color: var(--text); }
+.ranges button.on { background: var(--bg2); color: var(--text); }
+#mk-mine > h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+#mk-book-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bk-tabs { display: inline-flex; gap: 14px; }
+.bk-tabs button { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--c3); padding: 2px 0; border-bottom: 2px solid transparent; cursor: pointer; }
+.bk-tabs button.on { color: var(--text); border-bottom-color: var(--text); }
+
+/* ---- trade ticket: the Yes / No outcome buttons */
+.tk-best .outcomes { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tk-best .ob { height: 50px; flex-direction: row; gap: 8px; border-radius: 10px; font-size: 16px; font-weight: 600; color: var(--c3); background: var(--bg2); }
+.tk-best .ob span { font-size: 16px; color: inherit; }
+.tk-best .ob b { color: inherit; font-size: 16px; }
+.tk-best .ob.yes.on { background: var(--green-fill); color: #fff; }
+.tk-best .ob.no.on { background: var(--red-fill); color: #fff; }
+.tk-best .ob.yes:not(.on):hover { color: var(--green); }
+.tk-best .ob.no:not(.on):hover { color: var(--red); }
+
+/* ---- portfolio positions */
+.pos-t td { vertical-align: middle; }
+.pos-m { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.pos-m .mic { width: 34px; height: 34px; font-size: 12px; border-radius: 8px; }
+.pos-m > span { display: flex; flex-direction: column; min-width: 0; }
+.pos-m b { font-weight: 600; } .pos-m:hover b { text-decoration: underline; }
+.pos-m .muted { font-size: 12px; }
+.oc { display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.oc.yes { background: var(--green-bg); color: var(--green); }
+.oc.no { background: var(--red-bg); color: var(--red); }
+.oc.flat { background: var(--bg2); color: var(--c3); }
+
+/* ---- leaderboard */
+.podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+.pod { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 14px 16px; border-radius: 18px; background: var(--card); box-shadow: var(--sh-soft); text-align: center; }
+.pod.p1 { box-shadow: var(--sh-soft), inset 0 0 0 2px #f5c542; }
+.pod.me { background: var(--blue-subtle); }
+.pod .medal { position: absolute; top: 10px; left: 12px; font-size: 20px; }
+.pod .av { width: 52px; height: 52px; font-size: 18px; }
+.pod-n { font-weight: 600; font-size: 15px; }
+.pod-v { font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.pod .muted { font-size: 12px; }
+.lb-n { display: inline-flex; align-items: center; gap: 10px; }
+.lb .rk { color: var(--c3); font-weight: 600; width: 36px; }
+
+@media (max-width: 700px) {
+  .mgrid { grid-template-columns: 1fr; }
+  .podium { grid-template-columns: 1fr; }
+  .pod { flex-direction: row; justify-content: flex-start; text-align: left; padding: 12px 14px 12px 46px; }
+  .pod .medal { top: 50%; transform: translateY(-50%); }
+  .pod .av { width: 36px; height: 36px; font-size: 13px; }
+  .pod-v { margin-left: auto; font-size: 17px; }
+  .pod .muted { display: none; }
+  .bigline b { font-size: 28px; }
+  .pos-t th:nth-child(3), .pos-t td:nth-child(3), .pos-t th:nth-child(5), .pos-t td:nth-child(5) { display: none; }
+}
