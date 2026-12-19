@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TVP: Tian's Vivcourt Prediction market</title>
-  <meta name="description" content="Trade on how lectures play out: live order books, Yes/No and number markets.">
+  <meta name="description" content="Trade on what happens next: live order books, Yes/No and number markets.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="TVP">
   <meta property="og:title" content="TVP: Tian&#39;s Vivcourt Prediction market">
-  <meta property="og:description" content="Trade on how lectures play out: live order books, Yes/No and number markets.">
+  <meta property="og:description" content="Trade on what happens next: live order books, Yes/No and number markets.">
   <meta property="og:url" content="https://tian-is-taken.github.io/Vivcourt-Prediction-Market/">
-  <meta property="og:image" content="https://tian-is-taken.github.io/Vivcourt-Prediction-Market/og.png?v=2">
+  <meta property="og:image" content="https://tian-is-taken.github.io/Vivcourt-Prediction-Market/og.png?v=3">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://tian-is-taken.github.io/Vivcourt-Prediction-Market/og.png?v=2">
+  <meta name="twitter:image" content="https://tian-is-taken.github.io/Vivcourt-Prediction-Market/og.png?v=3">
   <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -101,7 +101,7 @@
   <dialog id="dlg-propose" class="dlg">
     <form id="form-propose" method="dialog">
       <h2 id="propose-title">Propose a market</h2>
-      <label>Question<input id="p-q" maxlength="200" placeholder="Will the lecturer get more than 10 questions?" required></label>
+      <label>Question<input id="p-q" maxlength="200" placeholder="Will the meeting run over time?" required></label>
       <label>Details <span class="muted">(optional: how it resolves)</span><textarea id="p-d" maxlength="1000" rows="3"></textarea></label>
       <div class="row2">
         <label>Category<select id="p-series"></select></label>
@@ -127,7 +127,7 @@
   <dialog id="dlg-word" class="dlg">
     <form id="form-word" method="dialog">
       <h2 id="word-title">Propose a word</h2>
-      <p class="muted">Adds a Yes/No market: pays $1 if the lecturer says it out loud (any capitalisation; plurals and possessives count), 0 otherwise. It opens for trading straight away.</p>
+      <p class="muted">Adds a Yes/No market: pays $1 if the speaker says it out loud (any capitalisation; plurals and possessives count), 0 otherwise. It opens for trading straight away.</p>
       <label>Word or phrase<input id="w-word" maxlength="40" placeholder="e.g. Black-Scholes" required></label>
       <p class="err" id="word-err"></p>
       <div class="dlg-btns"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-dark" type="submit">Add word</button></div>
@@ -158,7 +158,7 @@
       <h2>Settle market</h2>
       <p class="muted" id="settle-q"></p>
       <label id="settle-value-row">Result<input id="settle-value" inputmode="decimal" placeholder="e.g. 63.5" autocomplete="off"></label>
-      <label>Note <span class="muted">(optional: why, shown with the result)</span><textarea id="settle-why" maxlength="500" rows="2" placeholder="e.g. The lecture ended at 4:07pm"></textarea></label>
+      <label>Note <span class="muted">(optional: why, shown with the result)</span><textarea id="settle-why" maxlength="500" rows="2" placeholder="e.g. The meeting ended at 4:07pm"></textarea></label>
       <p class="muted" id="settle-note"></p>
       <p class="err" id="settle-err"></p>
       <div class="dlg-btns" id="settle-btns"></div>

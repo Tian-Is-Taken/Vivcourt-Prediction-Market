@@ -28,12 +28,12 @@ const kfmt = n => n >= 1000 ? num(n / 1000) + 'k' : String(n);
 const seriesName = id => (S.series.find(s => s.id === id) || {}).name || '';
 const sydney = (t, o) => new Date(t).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', ...o });
 const startsOf = m => (S.series.find(s => s.id === m.seriesId) || {}).starts;
-const RESOLVE_AFTER = 90 * 60e3; // markets resolve 1h30 after the lecture goes live
+const RESOLVE_AFTER = 90 * 60e3; // markets resolve 1h30 after the session goes live
 const startLabel = (m, long) => {
   const t = startsOf(m); if (!t) return '';
   const hm = { hour: 'numeric', minute: '2-digit' };
   return ' · Live ' + sydney(t, long ? { weekday: 'short', day: 'numeric', month: 'short', ...hm } : { weekday: 'short', ...hm })
-    + ' · Resolves end of lecture (expected ' + sydney(new Date(new Date(t).getTime() + RESOLVE_AFTER), hm) + ')';
+    + ' · Resolves at the end (expected ' + sydney(new Date(new Date(t).getTime() + RESOLVE_AFTER), hm) + ')';
 };
 const gtoOK = m => { const t = startsOf(m); return !!t && new Date(t).getTime() > now(); };
 const clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -86,7 +86,7 @@ function pnlOf(p) { const m = S.byId[p.marketId]; return m?.status === 'REJECTED
 
 // ---------------------------------------------------------------- network
 async function post(url, body) {
-  const headers = { 'Content-Type': 'application/json', 'X-PEX-Client': 'web' };
+  const headers = { 'Content-Type': 'application/json', 'X-TVP-Client': 'web' };
   if (tok) headers.Authorization = 'Bearer ' + tok;
   const r = await fetch(API + url, { method: 'POST', headers, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({ ok: false, error: 'Server error.' }));
@@ -312,11 +312,11 @@ function visible() {
     return m.seriesId === +S.cat;
   }).sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.volume - a.volume || a.id - b.id);
 }
-// Home groups markets by series: one block per lecture, one row per market.
+// Home groups markets by category: one block per category, one row per market.
 function seriesWhen(s) {
   if (!s.starts) return '';
   const t = new Date(s.starts), hm = { hour: 'numeric', minute: '2-digit' };
-  return `Live ${sydney(t, { weekday: 'short', day: 'numeric', month: 'short', ...hm })} · Resolves end of lecture (expected ${sydney(new Date(t.getTime() + RESOLVE_AFTER), hm)})`;
+  return `Live ${sydney(t, { weekday: 'short', day: 'numeric', month: 'short', ...hm })} · Resolves at the end (expected ${sydney(new Date(t.getTime() + RESOLVE_AFTER), hm)})`;
 }
 function valText(m) {
   if (m.status === 'SETTLED') return settledText(m);
@@ -827,7 +827,7 @@ function renderHolders(m, hs) {
     : `<div class="muted" style="font-size:13px">No trades yet.</div>`}`);
 }
 
-// Live tally of the lecture's count (questions / slides) that anyone can bump.
+// Live tally (questions, slides, …) that anyone can bump.
 function renderCounter(m) {
   const el = $('#mk-count'), c = counterOf(m);
   el.hidden = !c;
@@ -965,7 +965,7 @@ function renderRFQ() {
         <div class="row3"><label>Size<input id="q-qty" type="number" min="1" max="15" step="1" value="1"></label><label><span id="q-tick-l">Tick</span><input id="q-tick" inputmode="decimal"></label>
           <label>Open for<select id="q-mins"><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select></label></div>
         <div class="row2" id="q-prices"><label>Your bid<input id="q-bid" inputmode="decimal"></label><label>Your ask<input id="q-ask" inputmode="decimal"></label></div>
-        <label>Message <span class="muted">(optional)</span><input id="q-msg" maxlength="200" placeholder="e.g. need a price before the lecture"></label>
+        <label>Message <span class="muted">(optional)</span><input id="q-msg" maxlength="200" placeholder="e.g. need a price before it starts"></label>
         <button class="btn btn-dark" type="submit" id="q-send">Send request</button></form></div>
       <div class="panel"><h3>Incoming</h3><div id="rfq-in"></div></div>
       <div class="panel"><h3>Sent</h3><div id="rfq-out"></div></div>`;

@@ -3,7 +3,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
   e.waitUntil(self.registration.showNotification(d.title || 'TVP', {
-    body: d.body || '', tag: d.tag || 'pex', renotify: true, requireInteraction: true, data: { url: d.url || '' },
+    body: d.body || '', tag: d.tag || 'tvp', renotify: true, requireInteraction: true, data: { url: d.url || '' },
   }));
 });
 self.addEventListener('notificationclick', e => {
