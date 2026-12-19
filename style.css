@@ -334,7 +334,7 @@ html.halted dialog { filter: grayscale(1); }
 
 /* Admin control panel */
 #ad-chain { scroll-margin-top: 90px; } /* clears the sticky header when jumped to */
-.ad-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 16px; }
+.ad-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .ad-stats div { background: var(--bg2); border-radius: 12px; padding: 10px 12px; }
 .ad-stats span { display: block; font-size: 12px; color: var(--muted); }
 .ad-stats b { font-size: 20px; font-weight: 600; }

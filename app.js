@@ -1129,7 +1129,7 @@ function renderPortfolio() {
     <div class="kpis"><div class="kpi"><div class="k">Total P&amp;L</div><div class="v">${signed(total)}</div></div>
       <div class="kpi"><div class="k">Open positions</div><div class="v">${open.length}</div></div>
       <div class="kpi"><div class="k">Open orders</div><div class="v">${S.me.orders.length}</div></div>
-      <div class="kpi"><div class="k">Rank</div><div class="v">${rank ? '#' + rank.rank : '—'}</div></div></div>
+      <div class="kpi"><div class="k">Rank</div><div class="v">${rank?.rank ? '#' + rank.rank : '—'}</div></div></div>
     ${S.me.admin ? '' : `<div class="panel"><h3>Privacy</h3><label style="display:inline-flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-anon ${S.me.anon ? 'checked' : ''}> <b>Anonymous</b></label>
       <div class="muted" style="margin-top:6px">${S.me.anon ? `Others see you as <b>${esc(S.me.name)}</b> in trades, holders and chat. You're on the leaderboard under that alias, and your portfolio page is hidden. Untick to show your name again.`
         : `Hide your name everywhere (trades, holders, chat) behind a random alias. The leaderboard shows the alias too. You can switch back any time.`}</div></div>`}
@@ -1332,11 +1332,12 @@ function renderTape() {
       : `<div class="muted">No trades yet.</div>`}</div>`);
 }
 function renderLeaderboard() {
+  const rows = S.lb.filter(r => !r.idle); // people who have only signed up are left off
   setHTML($('#view'), `<div class="page-h"><h1>Leaderboard</h1><span class="muted">P&amp;L marked to market, all markets</span></div>
     ${S.me ? '' : `<div class="login-bar">Log in to trade and get on the board.<button class="btn btn-dark btn-sm" data-login>Log in</button></div>`}
-    <div class="panel">${S.lb.length ? `<table class="lb"><tr><th>#</th><th>Name</th><th class="r">Trades</th><th class="r">Volume</th><th class="r">Realized</th><th class="r">Unrealized</th><th class="r">P&amp;L</th></tr>
-      ${S.lb.map(r => `<tr class="${r.name === S.me?.name ? 'me' : ''}"><td>${r.rank}</td><td>${r.anon ? `<span class="muted" title="Anonymous">${esc(r.name)}</span>` : `<a class="qlink" href="#/u/${r.id}">${esc(r.name)}</a>`}${r.bot ? ' <span class="muted" title="Trades from code. Traders don\'t see this row.">(bot)</span>' : ''}</td><td class="r">${r.trades}</td><td class="r">${r.volume || 0}</td><td class="r">${signed(r.realized || 0)}</td><td class="r">${signed(r.unrealized || 0)}</td><td class="r"><b>${signed(r.pnl)}</b></td></tr>`).join('')}</table>`
-      : `<div class="muted">Nobody has signed up yet.</div>`}</div>`);
+    <div class="panel">${rows.length ? `<table class="lb"><tr><th>#</th><th>Name</th><th class="r">Trades</th><th class="r">Volume</th><th class="r">Realized</th><th class="r">Unrealized</th><th class="r">P&amp;L</th></tr>
+      ${rows.map(r => `<tr class="${r.name === S.me?.name ? 'me' : ''}"><td>${r.rank}</td><td>${r.anon ? `<span class="muted" title="Anonymous">${esc(r.name)}</span>` : `<a class="qlink" href="#/u/${r.id}">${esc(r.name)}</a>`}${r.bot ? ' <span class="muted" title="Trades from code. Traders don\'t see this row.">(bot)</span>' : ''}</td><td class="r">${r.trades}</td><td class="r">${r.volume || 0}</td><td class="r">${signed(r.realized || 0)}</td><td class="r">${signed(r.unrealized || 0)}</td><td class="r"><b>${signed(r.pnl)}</b></td></tr>`).join('')}</table>`
+      : `<div class="muted">Nobody has traded yet. Make a trade to get on the board.</div>`}</div>`);
 }
 
 // ---------------------------------------------------------------- bots page
@@ -1442,7 +1443,7 @@ function renderAdminSwitches() {
 function renderAdminStats() {
   const ms = S.markets.filter(m => m.status !== 'REJECTED'), n = (...sts) => ms.filter(m => sts.includes(m.status)).length;
   const stats = [['Live', n('OPEN')], ['In auction', n('AUCTION')], ['Not open yet', n('PENDING', 'CLOSED')], ['Settled', n('SETTLED')],
-    ['Traders', S.lb.filter(r => !r.bot).length], ['Contracts traded', ms.reduce((a, m) => a + (m.volume || 0), 0).toLocaleString()]];
+    ['Traders', S.lb.filter(r => !r.bot && !r.idle).length], ['Signed up', S.lb.filter(r => !r.bot).length], ['Contracts traded', ms.reduce((a, m) => a + (m.volume || 0), 0).toLocaleString()]];
   setHTML($('#ad-stats'), stats.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join(''));
 }
 // Every market with its controls, live ones first. An option has no row of its
