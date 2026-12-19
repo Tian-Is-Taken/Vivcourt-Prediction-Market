@@ -140,11 +140,10 @@ th.r, td.r { text-align: right; }
 .qbtn.buy { background: var(--green); color: #fff; } .qbtn.buy:hover { background: #088a5c; }
 .qbtn.sell { background: var(--red); color: #fff; } .qbtn.sell:hover { background: #c92f35; }
 .qbtn:disabled { opacity: .35; cursor: default; }
-.seg { display: grid; grid-template-columns: 1fr 1fr 1fr auto; background: var(--bg2); border-radius: 10px; padding: 3px; margin-bottom: 14px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr 1fr; background: var(--bg2); border-radius: 10px; padding: 3px; margin-bottom: 14px; }
 .seg button { border: 0; background: none; padding: 8px; border-radius: 8px; font-weight: 600; cursor: pointer; color: var(--muted); }
 .seg button.on.buy { background: #fff; color: var(--green); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .seg button.on.sell { background: #fff; color: var(--red); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-.seg button.on.quote { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 [hidden] { display: none !important; }
 label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 12px; }
 label input, label select, label textarea { display: block; width: 100%; margin-top: 5px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; outline: none; font-weight: 400; }
@@ -364,16 +363,6 @@ td.nowrap { white-space: nowrap; }
 .srow-host .hbtn { flex: 1; }
 .dlg-btns .dlg-left { margin-right: auto; }
 
-/* two-sided quote in the ticket */
-.tk-qhelp { font-size: 13px; margin: 0 0 10px; }
-.tk-q2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.tk-qside { min-width: 0; }
-.tk-qh { font-weight: 600; margin-bottom: 6px; }
-.tk-qh .muted { font-weight: 400; font-size: 12px; }
-.tk-qside.bid .tk-qh { color: var(--green); }
-.tk-qside.ask .tk-qh { color: var(--red); }
-.tk-qside .stepper input { min-width: 0; padding: 0 4px; }
-.tk-qside .stepper button, .tk-qside .stepper button:first-child, .tk-qside .stepper button:last-child { width: 30px; flex: none; }
 .tk-note { color: var(--muted); font-size: 13px; margin-top: 4px; }
 .btn.danger-text { color: var(--red); }
 

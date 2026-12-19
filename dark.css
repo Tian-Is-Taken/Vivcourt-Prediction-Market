@@ -28,7 +28,7 @@ html.dark, html.dark body { background: var(--bg); color: var(--text); }
 html.dark .nav { background: color-mix(in srgb, var(--bg) 92%, transparent); }
 html.dark .btn:not(.btn-dark):not(.btn-green):not(.btn-red):not(.submit), html.dark .tab, html.dark .hbtn, html.dark .pick-list, html.dark .mention-box,
 html.dark label input, html.dark label select, html.dark label textarea,
-html.dark .seg button.on.buy, html.dark .seg button.on.sell, html.dark .seg button.on.quote { background: var(--card); }
+html.dark .seg button.on.buy, html.dark .seg button.on.sell { background: var(--card); }
 html.dark .panel, html.dark .srow, html.dark .srow:hover, html.dark .dlg, html.dark dialog { background: var(--card); color: var(--text); }
 html.dark .srow:hover { background: var(--card-h); }
 html.dark .search input:focus, html.dark label input:focus, html.dark label select:focus, html.dark label textarea:focus { background: var(--card-h); }

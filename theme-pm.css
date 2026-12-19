@@ -168,7 +168,7 @@ td { padding: 8px; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
 .seg button { padding: 14px 0 12px; border-radius: 0; font-size: 15px; line-height: 20px; font-weight: 580; color: var(--c3);
   border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .seg button:hover { color: var(--text); }
-.seg button.on.buy, .seg button.on.sell, .seg button.on.quote { background: none; box-shadow: none; color: var(--text); border-bottom-color: var(--text); }
+.seg button.on.buy, .seg button.on.sell { background: none; box-shadow: none; color: var(--text); border-bottom-color: var(--text); }
 .quick { gap: 8px; margin-bottom: 16px; }
 .qbtn { height: 52px; border-radius: 12px; font-size: 13px; font-weight: 580; color: #fff; justify-content: center; }
 .qbtn b { font-size: 15px; font-weight: 580; }

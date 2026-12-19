@@ -5,8 +5,7 @@ const S = {
   me: null, series: [], markets: [], byId: {}, details: {}, lb: [], tr: {}, offset: 0, adminLogin: false,
   settings: {}, // the host's switches: { botsOn, paused }
   hostEdit: localStorage.qt_host !== 'off', // the admin's controls on the Markets page
-  cat: 'all', q: '', ticket: { mid: 0, side: 'BUY', type: 'limit', price: '', qty: '10', exp: 'gtc', custom: '', ao: false,
-    qbid: '', qask: '', qbq: '10', qaq: '10', keep: false }, // side QUOTE: a bid and an ask at once (q* fields)
+  cat: 'all', q: '', ticket: { mid: 0, side: 'BUY', type: 'limit', price: '', qty: '10', exp: 'gtc', custom: '', ao: false },
 };
 // API: '' when this server serves the page; the server's URL when the page is on GitHub Pages (config.js).
 const API = String(window.QT_API || '').replace(/\/$/, '');
@@ -616,7 +615,7 @@ function maxQty(m, side) {
 // The ticket is rebuilt only when the market or its status changes, so typing isn't interrupted.
 function renderTicket(m) {
   const el = $('#mk-ticket'), T = S.ticket, gto = gtoOK(m), key = m.id + m.status + (S.me ? 1 : 0) + gto;
-  if (T.mid !== m.id) Object.assign(T, { mid: m.id, price: '', ao: false, exp: 'gtc', type: 'limit', qbid: '', qask: '' });
+  if (T.mid !== m.id) Object.assign(T, { mid: m.id, price: '', ao: false, exp: 'gtc', type: 'limit' });
   if (T.exp === 'gto' && !gto) T.exp = 'gtc';
   if (m.status === 'AUCTION') T.type = 'limit';
   if (el._k === key) return updateTicket(m);
@@ -626,24 +625,13 @@ function renderTicket(m) {
     return;
   }
   const bin = isBin(m);
-  // One side of a two-sided quote: its price and size, each with − / + buttons.
-  const qside = (k, title, hint) => `<div class="tk-qside ${k}"><div class="tk-qh">${title} <span class="muted">${hint}</span></div>
-      <label>Price${bin ? ' <span class="muted">(¢)</span>' : ''}<div class="stepper"><button type="button" data-qps="${k}:-1">−</button><input id="t-q${k}" inputmode="decimal" placeholder="${bin ? '1 – 99' : 'price'}"><button type="button" data-qps="${k}:1">+</button></div></label>
-      <label>Shares<div class="stepper"><button type="button" data-qqs="${k}:-1">−</button><input id="t-q${k}q" inputmode="numeric" placeholder="0"><button type="button" data-qqs="${k}:1">+</button></div></label></div>`;
-  el.innerHTML = `<div class="seg"><button class="buy" data-tside="BUY">Buy</button><button class="sell" data-tside="SELL">Sell</button><button class="quote" data-tside="QUOTE" title="Post a bid and an ask at the same time">Quote</button>
+  el.innerHTML = `<div class="seg"><button class="buy" data-tside="BUY">Buy</button><button class="sell" data-tside="SELL">Sell</button>
       ${m.status === 'OPEN' ? `<select id="t-type" class="tk-type" aria-label="Order type"><option value="limit">Limit</option><option value="market">Market</option></select>` : `<span class="tk-type tk-auc">Auction</span>`}</div>
     <form id="ticket-form" autocomplete="off">
       <div class="tk-best" id="t-best"></div>
-      <div id="t-two" hidden>
-        <p class="muted tk-qhelp">Post a bid and an ask together. You earn the gap between them when both get hit.</p>
-        <div class="tk-q2">${qside('bid', 'Bid', 'you buy')}${qside('ask', 'Ask', 'you sell')}</div>
-        <label class="check"><input type="checkbox" id="t-keep"> <span>Keep my other orders here<br><span class="muted">Unticked, this quote replaces your open orders in this market.</span></span></label>
-      </div>
-      <div id="t-one">
       <label id="t-price-row">Limit price${bin ? ' <span class="muted">(¢)</span>' : ''}<div class="stepper"><button type="button" data-step="-1">−</button><input id="t-price" inputmode="decimal" placeholder="${bin ? '1 – 99' : 'price'}"><button type="button" data-step="1">+</button></div></label>
       <label>Shares<div class="stepper"><button type="button" data-qstep="-1">−</button><input id="t-qty" inputmode="numeric" placeholder="0"><button type="button" data-qstep="1">+</button></div></label>
       <div class="qty-chips"><button type="button" data-qset="1">1</button><button type="button" data-qset="5">5</button><button type="button" data-qset="10">10</button><button type="button" data-qset="max">Max</button></div>
-      </div>
       <details class="tk-exp" id="t-exp-box"><summary><span>Expiration</span><b id="t-exp-txt"></b></summary>
         <label>Expires<select id="t-exp">${gto ? `<option value="gto">Good till live (${sydney(startsOf(m), { hour: 'numeric', minute: '2-digit' })})</option>` : ''}<option value="gtc">Good till cancelled</option><option value="60">In 1 minute</option><option value="300">In 5 minutes</option>
           <option value="900">In 15 minutes</option><option value="3600">In 1 hour</option><option value="custom">At a time…</option></select></label>
@@ -653,7 +641,6 @@ function renderTicket(m) {
       <button class="btn submit" id="t-submit" type="submit"></button>
     </form>`;
   $('#t-price').value = T.price; $('#t-qty').value = T.qty; $('#t-exp').value = T.exp; $('#t-custom').value = T.custom;
-  $('#t-qbid').value = T.qbid; $('#t-qask').value = T.qask; $('#t-qbidq').value = T.qbq; $('#t-qaskq').value = T.qaq; $('#t-keep').checked = T.keep;
   if ($('#t-ao')) $('#t-ao').checked = T.ao;
   updateTicket(m);
 }
@@ -668,11 +655,7 @@ function parsePrice(m, s) {
 function updateTicket(m) {
   const T = S.ticket, f = $('#ticket-form');
   if (!f) return;
-  const quote = T.side === 'QUOTE';
-  const bin = isBin(m), mkt = !quote && T.type === 'market' && m.status === 'OPEN', buy = T.side === 'BUY', q = Math.floor(+T.qty) || 0;
-  $('#t-two').hidden = !quote; $('#t-one').hidden = quote;
-  if ($('#t-type')) $('#t-type').hidden = quote;
-  if ($('#t-ao-row')) $('#t-ao-row').hidden = quote;
+  const bin = isBin(m), mkt = T.type === 'market' && m.status === 'OPEN', buy = T.side === 'BUY', q = Math.floor(+T.qty) || 0;
   document.querySelectorAll('#mk-ticket [data-tside]').forEach(b => b.classList.toggle('on', b.dataset.tside === T.side));
   if ($('#t-type')) $('#t-type').value = T.type;
   // Best bid and ask; click one to use it as your limit price.
@@ -683,29 +666,14 @@ function updateTicket(m) {
   $('#t-exp-box').hidden = mkt;
   $('#t-exp-txt').textContent = $('#t-exp').selectedOptions[0]?.textContent || '';
   const sub = $('#t-submit');
-  sub.className = 'btn submit ' + (quote ? 'btn-dark' : buy ? 'btn-green' : 'btn-red');
+  sub.className = 'btn submit ' + (buy ? 'btn-green' : 'btn-red');
   const row = (k, v, cls = '') => `<div><span>${k}</span><b class="${cls}">${v}</b></div>`;
   // What n shares at x mean: on Yes/No, a share pays $1 if YES, so a buyer risks x to make 100 − x and a seller the reverse.
   const lines = (x, n) => !bin ? row(buy ? 'Cost' : "You'll receive", money(x * n)) + row('P&amp;L per point', `$${n.toLocaleString()}`)
     : buy ? row('Cost', money(x * n)) + row('Profit if YES', money((100 - x) * n), 'pos')
     : row('Profit if NO', money(x * n), 'pos') + row('Loss if YES', money((100 - x) * n), 'neg');
   let sum = '';
-  if (quote) {
-    const b = parsePrice(m, T.qbid), a = parsePrice(m, T.qask), bq = Math.floor(+T.qbq) || 0, aq = Math.floor(+T.qaq) || 0;
-    if (b != null && a != null && b >= a) sum = `<div class="tk-warn">Your bid has to be below your ask.</div>`;
-    else if (b != null && a != null && bq && aq) {
-      const both = Math.min(bq, aq);
-      sum = row('Your spread', fp(m, a - b)) + row(`Earn if ${both} trade${both === 1 ? 's' : ''} each way`, money((a - b) * both), 'pos');
-      if (m.status === 'OPEN') {
-        if (m.ask != null && b >= m.ask) sum += row('Bid', 'trades now', 'pos');
-        if (m.bid != null && a <= m.bid) sum += row('Ask', 'trades now', 'neg');
-      }
-      const mine = S.me ? S.me.orders.filter(o => o.marketId === m.id).length : 0;
-      if (mine && !T.keep) sum += `<div class="tk-note">Replaces your ${mine === 1 ? 'open order' : `${mine} open orders`} in this market.</div>`;
-    }
-    sub.textContent = !S.me ? 'Log in to trade' : b != null && a != null && bq && aq
-      ? `Quote ${fp(m, b)} × ${bq} / ${fp(m, a)} × ${aq}` : 'Post quote';
-  } else if (mkt) {
+  if (mkt) {
     const sw = q ? sweep(m, T.side, q) : null;
     if (sw && !sw.filled) sum = `<div class="tk-warn">No ${buy ? 'asks' : 'bids'} to trade with right now: use a limit order to wait for a price.</div>`;
     else if (sw) {
@@ -754,23 +722,9 @@ async function marketOrder(m, side, qty) {
   const r = await act('order', { marketId: m.id, side, price: sw.worst, qty, tif: 'IOC' });
   if (r) toast(r.filled ? `${side === 'BUY' ? 'Bought' : 'Sold'} ${r.filled}${r.filled < qty ? ` of ${qty}` : ''}` : 'Nothing filled: the price moved.');
 }
-async function submitQuote(m) {
-  const T = S.ticket, bid = parsePrice(m, T.qbid), ask = parsePrice(m, T.qask);
-  const bidQty = Math.floor(+T.qbq) || 0, askQty = Math.floor(+T.qaq) || 0;
-  if (bid == null || ask == null) return toast('Enter a bid and an ask price.', true);
-  if (!bidQty || !askQty) return toast('Enter how many shares on each side.', true);
-  if (isBin(m) && (bid < 1 || ask > 99)) return toast('Yes/No prices are 1–99¢.', true);
-  if (bid >= ask) return toast('Your bid has to be below your ask.', true);
-  if (T.exp === 'custom' && !expiryDate()) return toast('Pick an expiry time.', true);
-  const r = await act('quote', { marketId: m.id, bid, ask, bidQty, askQty, keep: T.keep, expires: expiryDate() });
-  if (!r) return;
-  const traded = (r.buy?.filled ? [`bought ${r.buy.filled}`] : []).concat(r.sell?.filled ? [`sold ${r.sell.filled}`] : []);
-  toast(`Quoting ${fp(m, r.bid)} / ${fp(m, r.ask)}${traded.length ? `: ${traded.join(', ')} straight away` : ''}${r.pulled ? ` (replaced ${r.pulled} order${r.pulled === 1 ? '' : 's'})` : ''}`);
-}
 async function submitTicket() {
   const m = S.byId[S.ticket.mid], T = S.ticket;
   if (!S.me) return openLogin();
-  if (T.side === 'QUOTE') return submitQuote(m);
   const qty = Math.floor(+T.qty), what = T.side === 'BUY' ? 'Bought' : 'Sold';
   if (!qty) return toast('Enter how many shares.', true);
   if (T.type === 'market' && m.status === 'OPEN') return marketOrder(m, T.side, qty);
@@ -1647,42 +1601,10 @@ document.addEventListener('click', async e => {
     return updateTicket(m);
   }
   if (ds.quick) return marketOrder(S.byId[S.ticket.mid], ds.quick, 1); // the phone dock's one-tap buy/sell
-  if (ds.tside) {
-    const m = S.byId[S.ticket.mid], T = S.ticket;
-    T.side = ds.tside;
-    if (T.side === 'QUOTE' && T.qbid === '' && T.qask === '') { // start from the book: the best bid and ask, or around the last price
-      const mid = headline(m) ?? (m.kind === 'BINARY' ? 50 : 0);
-      let b = m.bid ?? (m.ask != null ? m.ask - m.tick : mid - m.tick), a = m.ask ?? (m.bid != null ? m.bid + m.tick : mid + m.tick);
-      if (b >= a) a = b + m.tick;
-      if (m.kind === 'BINARY') { b = Math.max(1, Math.min(98, b)); a = Math.max(b + 1, Math.min(99, a)); }
-      T.qbid = priceInput(m, b); T.qask = priceInput(m, a);
-      $('#t-qbid').value = T.qbid; $('#t-qask').value = T.qask;
-    }
-    return updateTicket(m);
-  }
-  if (ds.qps) { // − / + on a quote price
-    const m = S.byId[S.ticket.mid], T = S.ticket, [k, d] = ds.qps.split(':'), f = k === 'bid' ? 'qbid' : 'qask';
-    let p = parsePrice(m, T[f]);
-    if (p == null) p = (k === 'bid' ? m.bid : m.ask) ?? headline(m) ?? (m.kind === 'BINARY' ? 50 : 0);
-    else p += +d * m.tick;
-    if (m.kind === 'BINARY') p = Math.min(99, Math.max(1, p));
-    else if (isOpt(m)) p = Math.max(0, p);
-    T[f] = priceInput(m, p); $('#t-q' + k).value = T[f];
-    return updateTicket(m);
-  }
-  if (ds.qqs) { // − / + on a quote size
-    const T = S.ticket, [k, d] = ds.qqs.split(':'), f = k === 'bid' ? 'qbq' : 'qaq';
-    T[f] = String(Math.max(0, (Math.floor(+T[f]) || 0) + +d)); $('#t-q' + k + 'q').value = T[f];
-    return updateTicket(S.byId[T.mid]);
-  }
-  if (ds.fill) { // use the best bid or ask as the limit price (in a quote, as that side's price)
+  if (ds.tside) { S.ticket.side = ds.tside; return updateTicket(S.byId[S.ticket.mid]); }
+  if (ds.fill) { // use the best bid or ask as the limit price
     const m = S.byId[S.ticket.mid], p = m[ds.fill];
     if (p == null) return;
-    if (S.ticket.side === 'QUOTE') {
-      const f = ds.fill === 'bid' ? 'qbid' : 'qask';
-      S.ticket[f] = priceInput(m, p); $('#t-q' + ds.fill).value = S.ticket[f];
-      return updateTicket(m);
-    }
     Object.assign(S.ticket, { price: priceInput(m, p), type: 'limit' });
     $('#t-price').value = S.ticket.price;
     return updateTicket(m);
@@ -1736,12 +1658,11 @@ document.addEventListener('input', e => {
   if (id === 'p-kind') syncPropose();
   if (e.target.closest('#chain-form')) chainPreview();
   if (id === 'q-mk' || id === 'q-kind') syncRFQForm(id === 'q-mk');
-  const map = { 't-type': 'type', 't-price': 'price', 't-qty': 'qty', 't-exp': 'exp', 't-custom': 'custom', 't-qbid': 'qbid', 't-qask': 'qask', 't-qbidq': 'qbq', 't-qaskq': 'qaq' };
+  const map = { 't-type': 'type', 't-price': 'price', 't-qty': 'qty', 't-exp': 'exp', 't-custom': 'custom' };
   if (map[id]) { T[map[id]] = e.target.value; updateTicket(S.byId[T.mid]); }
   if (id === 't-ao') T.ao = e.target.checked;
-  if (id === 't-keep') { T.keep = e.target.checked; updateTicket(S.byId[T.mid]); }
 });
-document.addEventListener('change', e => { if (e.target.closest('#chain-form')) return chainPreview(); if (['t-type', 't-exp', 't-ao', 't-keep', 'p-kind', 'q-mk', 'q-kind'].includes(e.target.id)) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+document.addEventListener('change', e => { if (e.target.closest('#chain-form')) return chainPreview(); if (['t-type', 't-exp', 't-ao', 'p-kind', 'q-mk', 'q-kind'].includes(e.target.id)) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 document.addEventListener('submit', async e => {
   const id = e.target.id;
   if (id === 'ticket-form') { e.preventDefault(); return submitTicket(); }
